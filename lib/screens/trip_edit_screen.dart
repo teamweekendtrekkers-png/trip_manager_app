@@ -805,11 +805,19 @@ class _TripEditScreenState extends State<TripEditScreen>
                                   ),
                                   TextFormField(
                                     controller: _durationController,
-                                    decoration: const InputDecoration(
+                                    decoration: InputDecoration(
                                       labelText: 'Duration',
-                                      hintText: 'e.g., 2D/1N',
-                                      border: OutlineInputBorder(),
-                                      prefixIcon: Icon(Icons.schedule),
+                                      hintText: 'Choose a preset or type a duration',
+                                      border: const OutlineInputBorder(),
+                                      prefixIcon: const Icon(Icons.schedule),
+                                      suffixIcon: PopupMenuButton<String>(
+                                        tooltip: 'Choose trip duration',
+                                        onSelected: (duration) => _durationController.text = duration,
+                                        itemBuilder: (_) => const [
+                                          PopupMenuItem(value: '2D/1N', child: Text('2 Days / 1 Night')),
+                                          PopupMenuItem(value: '3D/2N', child: Text('3 Days / 2 Nights')),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),

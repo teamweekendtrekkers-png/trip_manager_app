@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.48.0+70': [
+    'Choose a trip duration preset for 2 Days / 1 Night or 3 Days / 2 Nights.',
+  ],
   '1.47.0+69': [
     'Set balances to collect, room allocations, and special requests for the captain roster.',
   ],
