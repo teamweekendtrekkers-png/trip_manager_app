@@ -278,7 +278,7 @@ void main() {
           if (width >= managerDesktopBreakpoint) {
             await tester.scrollUntilVisible(
               destination,
-              160,
+              label == 'Trips' ? -160 : 160,
               scrollable: find.descendant(
                 of: shell,
                 matching: find.byType(Scrollable),
