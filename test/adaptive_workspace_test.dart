@@ -271,9 +271,21 @@ void main() {
                   : 'manager-desktop-navigation',
             ),
           );
-          await tester.tap(
-            find.descendant(of: shell, matching: find.text(label)),
+          final destination = find.descendant(
+            of: shell,
+            matching: find.text(label),
           );
+          if (width >= managerDesktopBreakpoint) {
+            await tester.scrollUntilVisible(
+              destination,
+              160,
+              scrollable: find.descendant(
+                of: shell,
+                matching: find.byType(Scrollable),
+              ),
+            );
+          }
+          await tester.tap(destination);
           await tester.pumpAndSettle();
         }
 
@@ -418,8 +430,17 @@ void main() {
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('manager-mobile-navigation')), findsOneWidget);
-    expect(find.text('Website content'), findsOneWidget);
     expect(find.text('Departures'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('Website content'),
+      160,
+      scrollable: find.descendant(
+        of: find.byKey(const Key('manager-mobile-navigation')),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
+    expect(find.text('Website content'), findsOneWidget);
+
     await tester.scrollUntilVisible(
       find.text('Settings'),
       200,
