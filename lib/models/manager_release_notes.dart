@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.50.0+72': [
+    'Find Check-in, Reports, Publishing, and App settings in separate navigation sections.',
+    'Search the Manager guide for tasks and jump to the relevant editor.',
+    'See the saved duration on each trip card in the Trips list.',
+  ],
   '1.49.0+71': [
     'See payment reports, pending reviews, and confirmed bookings separately in Customer Journey.',
     'Find a specific next check for the biggest booking funnel drop-off.',

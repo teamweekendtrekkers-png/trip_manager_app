@@ -37,4 +37,25 @@ void main() {
     expect(selectedSection, 'Story highlights');
     expect(find.text('Manager guide'), findsNothing);
   });
+
+  testWidgets('guide search opens an individual website setting', (tester) async {
+    String? selectedSection;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ManagerGuideButton(
+            onSelected: (_, {section}) => selectedSection = section,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Guide'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'calendar holidays');
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Instagram highlights'), findsNothing);
+    await tester.tap(find.text('Edit calendar holidays'));
+    await tester.pumpAndSettle();
+    expect(selectedSection, 'Calendar');
+  });
 }

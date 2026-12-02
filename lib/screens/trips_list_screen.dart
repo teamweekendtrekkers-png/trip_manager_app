@@ -2206,6 +2206,16 @@ class _TripCard extends StatelessWidget {
     final isActive = trip['isActive'] != false; // Default to true if not set
     final name = trip['title'] ?? trip['name'] ?? 'Untitled Trip';
     final location = trip['location'] ?? trip['destination'] ?? '';
+    final duration = trip['duration']?.toString().trim() ?? '';
+    final durationLabel = switch (duration.toUpperCase()) {
+      '2D/1N' => '2 Days / 1 Night',
+      '3D/2N' => '3 Days / 2 Nights',
+      '2D/2N' => '2 Days / 2 Nights',
+      _ => duration,
+    };
+    final tripMetadata = [durationLabel, location.toString()]
+        .where((value) => value.isNotEmpty)
+        .join(' · ');
     final upcomingDates = TripDateUtils.getUpcomingDateRanges(trip);
     final date = upcomingDates.isEmpty
         ? 'New dates coming soon'
@@ -2319,7 +2329,7 @@ class _TripCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              location,
+                              tripMetadata,
                               style: TextStyle(
                                 color: Colors.grey[600],
                                 fontSize: 14,

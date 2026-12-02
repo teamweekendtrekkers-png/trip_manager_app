@@ -104,7 +104,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Text('Departure lists', style: Theme.of(context).textTheme.titleLarge),
+              Text('Set up a departure', style: Theme.of(context).textTheme.titleLarge),
               FilledButton.icon(
                 onPressed: () => openPickupOrganizer(context, {'create': '1'}),
                 icon: const Icon(Icons.add),
@@ -118,6 +118,9 @@ class _CheckInScreenState extends State<CheckInScreen> {
                 ),
                 onTap: loading ? null : () => _reuseLibraries(context),
               ),
+              const Divider(),
+              Text('Traveller roster & sharing',
+                style: Theme.of(context).textTheme.titleLarge),
               ListTile(
                 leading: const Icon(Icons.history),
                 title: const Text('Manage traveller check-ins'),

@@ -107,34 +107,37 @@ const managerNavigationGroups = <String, List<ManagerDestination>>{
     ManagerDestination.dashboard,
     ManagerDestination.trips,
     ManagerDestination.departureManagement,
-    ManagerDestination.checkIn,
     ManagerDestination.batches,
   ],
+  'Traveller check-in': [ManagerDestination.checkIn],
   'Bookings & payments': [
     ManagerDestination.bookingReview,
     ManagerDestination.payments,
-    ManagerDestination.analytics,
   ],
+  'Reports': [ManagerDestination.analytics],
   'Website editing': [ManagerDestination.homepage],
   'Media & reusable content': [
     ManagerDestination.library,
     ManagerDestination.reusableLibrary,
     ManagerDestination.sharedContent,
   ],
-  'Publishing & app settings': [
+  'Publishing & recovery': [
     ManagerDestination.deployment,
     ManagerDestination.history,
     ManagerDestination.health,
-    ManagerDestination.settings,
   ],
+  'App settings': [ManagerDestination.settings],
 };
 
 const managerNavigationDescriptions = <String, String>{
   'Trips & departures': 'Trip details, prices and departure dates',
-  'Bookings & payments': 'Payment review, UPI, coupons and customer journey',
+  'Traveller check-in': 'Pickup lists, shared links and captain access',
+  'Bookings & payments': 'Payment review, UPI and coupons',
+  'Reports': 'Customer journey and checkout drop-offs',
   'Website editing': 'Homepage, trip order, calendar, colours and reviews',
   'Media & reusable content': 'Photos, pickup points, packing and policies',
-  'Publishing & app settings': 'Deployment, version history and preferences',
+  'Publishing & recovery': 'Publish changes, check data and restore drafts',
+  'App settings': 'Repository connection and contact details',
 };
 
 final managerNavigationOrder = List<ManagerDestination>.unmodifiable(
@@ -594,15 +597,17 @@ class ManagerGuideButton extends StatelessWidget {
             'guidance',
           ),
           (
-            'Create or review a pickup list',
-            'Check-in → Choose a task or pickup list',
-            ManagerDestination.checkIn,
-            null,
-          ),
-          (
             'Close or reopen a departure',
             'Manage departures → Choose a trip and date',
             ManagerDestination.departureManagement,
+            null,
+          ),
+        ],
+        'Traveller check-in': [
+          (
+            'Create or review a pickup list',
+            'Check-in → Choose a task or pickup list',
+            ManagerDestination.checkIn,
             null,
           ),
         ],
@@ -722,45 +727,85 @@ class ManagerGuideButton extends StatelessWidget {
         ],
       };
 
+  Widget _taskTile(
+    BuildContext context,
+    (String, String, ManagerDestination, String?) task,
+  ) {
+    final (title, path, destination, section) = task;
+    return ListTile(
+      leading: Icon(destination.icon),
+      title: Text(title),
+      subtitle: Text(path),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.pop(context, (
+        workspace: destination,
+        section: section,
+      )),
+    );
+  }
+
   Future<void> _openGuide(BuildContext context) async {
+    var query = '';
     final destination =
         await showDialog<({ManagerDestination workspace, String? section})>(
           context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Manager guide'),
-            content: SizedBox(
-              width: 560,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final group in _tasks.entries)
-                      ExpansionTile(
-                        title: Text(group.key),
-                        children: [
-                          for (final (title, path, target, section)
-                              in group.value)
-                            ListTile(
-                              title: Text(title),
-                              subtitle: Text(path),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () => Navigator.pop(dialogContext, (
-                                workspace: target,
-                                section: section,
-                              )),
-                            ),
-                        ],
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (context, setState) {
+              final terms = query.trim().toLowerCase().split(RegExp(r'\s+'));
+              final groups = _tasks.entries.map((group) => MapEntry(
+                group.key,
+                group.value.where((task) {
+                  final text = '${task.$1} ${task.$2}'.toLowerCase();
+                  return terms.every(text.contains);
+                }).toList(),
+              )).where((group) => group.value.isNotEmpty);
+              return AlertDialog(
+                title: const Text('Manager guide'),
+                content: SizedBox(
+                  width: 560,
+                  height: 440,
+                  child: Column(
+                    children: [
+                      TextField(
+                        onChanged: (value) => setState(() => query = value),
+                        decoration: const InputDecoration(
+                          labelText: 'Find a task',
+                          hintText: 'Try packing, holidays or payments',
+                          prefixIcon: Icon(Icons.search),
+                        ),
                       ),
-                  ],
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: groups.isEmpty
+                            ? const Center(child: Text('No matching tasks.'))
+                            : ListView(
+                                children: [
+                                  for (final group in groups)
+                                    if (query.trim().isEmpty)
+                                      ExpansionTile(
+                                        title: Text(group.key),
+                                        children: [
+                                          for (final task in group.value)
+                                            _taskTile(dialogContext, task),
+                                        ],
+                                      )
+                                    else
+                                      for (final task in group.value)
+                                        _taskTile(dialogContext, task),
+                                ],
+                              ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Close'),
-              ),
-            ],
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('Close'),
+                  ),
+                ],
+              );
+            },
           ),
         );
     if (destination != null && context.mounted) {
