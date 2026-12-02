@@ -109,10 +109,12 @@ const managerNavigationGroups = <String, List<ManagerDestination>>{
     ManagerDestination.departureManagement,
     ManagerDestination.batches,
   ],
+  'Traveller check-in': [ManagerDestination.checkIn],
   'Bookings & payments': [
     ManagerDestination.bookingReview,
     ManagerDestination.payments,
   ],
+  'Reports': [ManagerDestination.analytics],
   'Website editing': [ManagerDestination.homepage],
   'Media & reusable content': [
     ManagerDestination.library,
