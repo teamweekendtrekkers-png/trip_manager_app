@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.49.0+71': [
+    'See payment reports, pending reviews, and confirmed bookings separately in Customer Journey.',
+    'Find a specific next check for the biggest booking funnel drop-off.',
+  ],
   '1.48.0+70': [
     'Choose a trip duration preset for 2 Days / 1 Night or 3 Days / 2 Nights.',
   ],

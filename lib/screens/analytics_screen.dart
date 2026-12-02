@@ -163,13 +163,37 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     }
     if (gap == 0) return const SizedBox.shrink();
     final previous = number(funnel[next - 1]['count']);
+    final suggestion = switch (funnel[next]['label']?.toString()) {
+      'Selected a date' => 'Review the upcoming dates and availability on the trip page.',
+      'Opened checkout' => 'Check that the booking button and total price are easy to find.',
+      'Reached UPI payment' => 'Review traveller details and pickup selection for unnecessary steps.',
+      'Submitted payment details' => 'Check that the UPI QR and payment submission instructions are easy to use.',
+      _ => null,
+    };
     return section('Largest drop-off', [
       Text('${funnel[next - 1]['label']} → ${funnel[next]['label']}'),
       Text(
         '$gap of $previous journeys did not reach the next step (${percent(gap, previous)}).',
       ),
+      if (suggestion != null) Text(suggestion),
     ]);
   }
+
+  Widget paymentOutcomes(Map review) => section('Payment and booking outcomes', [
+    Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        metric('Payment reports submitted', '${number(review['submitted'])}'),
+        if (review['confirmed'] != null)
+          metric('Bookings confirmed', '${number(review['confirmed'])}'),
+        metric('Payments awaiting review', '${number(review['pending'])}'),
+      ],
+    ),
+    const Text(
+      'These totals follow payment reports created in the selected period. Booking confirmation is recorded separately from payment verification.',
+    ),
+  ]);
 
   Widget activityByHour() {
     final hourly = rows('hourly');
@@ -636,6 +660,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     if (comparison is Map && activity is Map)
                       comparePeriods(activity, comparison),
                     if (first >= 20) biggestDrop(funnel),
+                    if (review is Map) paymentOutcomes(review),
                     if (first > 0 && first < 20)
                       const Text(
                         'Fewer than 20 journeys. Interpret drop-offs with care.',
@@ -849,6 +874,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     ]),
                   ],
                   if (view == _ReportView.team) ...[
+                    if (review is Map) paymentOutcomes(review),
                     section('Team payment review', [
                       if (review is Map && review['overdue'] != null)
                         Text(
