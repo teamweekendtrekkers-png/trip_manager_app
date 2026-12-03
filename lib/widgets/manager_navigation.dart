@@ -500,11 +500,10 @@ class _ToolFinderDialogState extends State<_ToolFinderDialog> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
+  List<_ToolMatch> _matches() {
     final query = search.text.trim().toLowerCase();
     final terms = query.split(RegExp(r'\s+'));
-    final results = <_ToolMatch>[
+    return <_ToolMatch>[
       if (widget.includeTasks && query.isNotEmpty)
         for (final group in ManagerGuideButton._tasks.values)
           for (final (title, path, target, section) in group)
@@ -513,6 +512,11 @@ class _ToolFinderDialogState extends State<_ToolFinderDialog> {
       for (final target in findManagerTools(query))
         (title: target.label, subtitle: target.description, target: target, section: null),
     ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final results = _matches();
     return Dialog(
       insetPadding: const EdgeInsets.all(16),
       child: SizedBox(
@@ -559,7 +563,7 @@ class _ToolFinderDialogState extends State<_ToolFinderDialog> {
                 ),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (_) {
-                  final matches = results;
+                  final matches = _matches();
                   if (matches.isNotEmpty) Navigator.pop(context, matches.first);
                 },
               ),
