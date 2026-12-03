@@ -584,6 +584,9 @@ class _ToolFinderDialogState extends State<_ToolFinderDialog> {
                       itemBuilder: (context, index) {
                         final destination = results[index];
                         return ListTile(
+                          key: destination.section == null
+                              ? null
+                              : ValueKey('tool-${destination.target.name}-${destination.section}'),
                           leading: Icon(destination.target.icon),
                           title: Text(destination.title),
                           subtitle: Text(destination.subtitle),
@@ -779,6 +782,7 @@ class ManagerGuideButton extends StatelessWidget {
   ) {
     final (title, path, destination, section) = task;
     return ListTile(
+      key: section == null ? null : ValueKey('guide-${destination.name}-$section'),
       leading: Icon(
         destination.icon,
         color: Theme.of(context).colorScheme.primary,

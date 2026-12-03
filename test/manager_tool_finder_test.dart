@@ -92,7 +92,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('manager-tool-search')), 'departure price');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Change a departure date or price'));
+    await tester.tap(find.byKey(const ValueKey('tool-trips-dates')));
     await tester.pumpAndSettle();
     expect(target, ManagerDestination.trips);
     expect(openedSection, 'dates');

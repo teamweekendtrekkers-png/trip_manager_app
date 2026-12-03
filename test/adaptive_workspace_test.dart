@@ -112,7 +112,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Trips & departures'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Change a departure date or price'));
+    await tester.tap(find.byKey(const ValueKey('guide-trips-dates')));
     await tester.pumpAndSettle();
     expect(find.text('Choose a trip'), findsOneWidget);
     final title = providers.trips.trips.first['title'] as String;

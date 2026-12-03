@@ -54,7 +54,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'calendar holidays');
     await tester.pumpAndSettle();
     expect(find.text('Edit Instagram highlights'), findsNothing);
-    await tester.tap(find.text('Edit calendar holidays'));
+    await tester.tap(find.byKey(const ValueKey('guide-homepage-Calendar')));
     await tester.pumpAndSettle();
     expect(selectedSection, 'Calendar');
   });
