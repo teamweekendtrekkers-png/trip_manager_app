@@ -30,7 +30,7 @@ class ManagerToolsScreen extends StatefulWidget {
     this.githubService,
   });
   final ManagerDestination tool;
-  final ValueChanged<ManagerDestination>? onNavigate;
+  final ManagerGuideSelection? onNavigate;
   final ManagerGuideSelection? onGuideNavigate;
   final VoidCallback? onPendingBookings;
   final bool choosePhoto;
@@ -81,9 +81,9 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
     }
   }
 
-  void go(ManagerDestination destination) {
+  void go(ManagerDestination destination, {String? section}) {
     if (!widget.embedded) Navigator.pop(context);
-    widget.onNavigate?.call(destination);
+    widget.onNavigate?.call(destination, section: section);
   }
 
   @override
@@ -168,7 +168,10 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            ManagerToolFinder(onSelected: go),
+            ManagerToolFinder(
+              onSelected: go,
+              onTaskSelected: widget.onNavigate == null ? null : go,
+            ),
             ManagerGuideButton(
               onSelected:
                   widget.onGuideNavigate ??

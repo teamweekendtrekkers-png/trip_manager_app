@@ -460,6 +460,10 @@ class _TripsListScreenState extends State<TripsListScreen> {
                     runSpacing: 6,
                     children: [
                       ManagerToolFinder(
+                        onTaskSelected: (destination, {section}) {
+                          Navigator.pop(ctx);
+                          _openDestination(destination, section: section);
+                        },
                         onSelected: (destination) {
                           Navigator.pop(ctx);
                           _openDestination(destination);
@@ -624,6 +628,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
           : ManagerNavigationDrawer(
               selected: _workspace,
               onSelected: _openDestination,
+              onTaskSelected: _openDestination,
             ),
       appBar: AppBar(
         title: Row(

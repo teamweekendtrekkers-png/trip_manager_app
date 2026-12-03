@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.51.0+73': [
+    'Find a tool now searches individual tasks and opens their editor sections.',
+    'The Guide explains where to set a price for a single departure.',
+  ],
   '1.50.0+72': [
     'Find Check-in, Reports, Publishing, and App settings in separate navigation sections.',
     'Search the Manager guide for tasks and jump to the relevant editor.',

@@ -232,7 +232,10 @@ class ManagerSideNavigation extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    ManagerToolFinder(onSelected: onSelected),
+                    ManagerToolFinder(
+                      onSelected: onSelected,
+                      onTaskSelected: onGuideSelected,
+                    ),
                     ManagerGuideButton(
                       onSelected:
                           onGuideSelected ??
@@ -269,11 +272,13 @@ class ManagerNavigationDrawer extends StatelessWidget {
   const ManagerNavigationDrawer({
     super.key,
     required this.onSelected,
+    this.onTaskSelected,
     this.selected = ManagerDestination.trips,
   });
 
   final ManagerDestination selected;
   final ValueChanged<ManagerDestination> onSelected;
+  final ManagerGuideSelection? onTaskSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -322,6 +327,10 @@ class ManagerNavigationDrawer extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           child: ManagerToolFinder(
+            onTaskSelected: onTaskSelected == null ? null : (destination, {section}) {
+              Navigator.pop(context);
+              onTaskSelected!(destination, section: section);
+            },
             onSelected: (destination) {
               Navigator.pop(context);
               onSelected(destination);
@@ -441,7 +450,12 @@ List<ManagerDestination> findManagerTools(String query) {
 }
 
 class ManagerToolFinder extends StatelessWidget {
-  const ManagerToolFinder({super.key, required this.onSelected});
+  const ManagerToolFinder({
+    super.key,
+    required this.onSelected,
+    this.onTaskSelected,
+  });
+  final ManagerGuideSelection? onTaskSelected;
   final ValueChanged<ManagerDestination> onSelected;
   @override
   Widget build(BuildContext context) => OutlinedButton.icon(
@@ -449,17 +463,31 @@ class ManagerToolFinder extends StatelessWidget {
     icon: const Icon(Icons.search),
     label: const Text('Find a tool'),
     onPressed: () async {
-      final destination = await showDialog<ManagerDestination>(
+      final destination = await showDialog<_ToolMatch>(
         context: context,
-        builder: (_) => const _ToolFinderDialog(),
+        builder: (_) => _ToolFinderDialog(includeTasks: onTaskSelected != null),
       );
-      if (context.mounted && destination != null) onSelected(destination);
+      if (!context.mounted || destination == null) return;
+      final taskSelected = onTaskSelected;
+      if (taskSelected != null) {
+        taskSelected(destination.target, section: destination.section);
+      } else {
+        onSelected(destination.target);
+      }
     },
   );
 }
 
+typedef _ToolMatch = ({
+  String title,
+  String subtitle,
+  ManagerDestination target,
+  String? section,
+});
+
 class _ToolFinderDialog extends StatefulWidget {
-  const _ToolFinderDialog();
+  const _ToolFinderDialog({required this.includeTasks});
+  final bool includeTasks;
   @override
   State<_ToolFinderDialog> createState() => _ToolFinderDialogState();
 }
@@ -474,7 +502,17 @@ class _ToolFinderDialogState extends State<_ToolFinderDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final results = findManagerTools(search.text);
+    final query = search.text.trim().toLowerCase();
+    final terms = query.split(RegExp(r'\s+'));
+    final results = <_ToolMatch>[
+      if (widget.includeTasks && query.isNotEmpty)
+        for (final group in ManagerGuideButton._tasks.values)
+          for (final (title, path, target, section) in group)
+            if (terms.every('$title $path'.toLowerCase().contains))
+              (title: title, subtitle: path, target: target, section: section),
+      for (final target in findManagerTools(query))
+        (title: target.label, subtitle: target.description, target: target, section: null),
+    ];
     return Dialog(
       insetPadding: const EdgeInsets.all(16),
       child: SizedBox(
@@ -509,7 +547,7 @@ class _ToolFinderDialogState extends State<_ToolFinderDialog> {
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   labelText: 'Search tools',
-                  hintText: 'Try photos, coupons or publishing',
+                  hintText: 'Try departure price, packing or calendar',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: search.text.isEmpty
                       ? null
@@ -521,7 +559,7 @@ class _ToolFinderDialogState extends State<_ToolFinderDialog> {
                 ),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (_) {
-                  final matches = findManagerTools(search.text);
+                  final matches = results;
                   if (matches.isNotEmpty) Navigator.pop(context, matches.first);
                 },
               ),
@@ -542,9 +580,9 @@ class _ToolFinderDialogState extends State<_ToolFinderDialog> {
                       itemBuilder: (context, index) {
                         final destination = results[index];
                         return ListTile(
-                          leading: Icon(destination.icon),
-                          title: Text(destination.label),
-                          subtitle: Text(destination.description),
+                          leading: Icon(destination.target.icon),
+                          title: Text(destination.title),
+                          subtitle: Text(destination.subtitle),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.pop(context, destination),
                         );
@@ -573,8 +611,8 @@ class ManagerGuideButton extends StatelessWidget {
             'create',
           ),
           (
-            'Edit dates or prices',
-            'Trips → Choose a trip → Dates & price',
+            'Change a departure date or price',
+            'Trips → Dates & price → Departure Dates → Set departure price (₹)',
             ManagerDestination.trips,
             'dates',
           ),
@@ -673,7 +711,7 @@ class ManagerGuideButton extends StatelessWidget {
             'Mobile tab colours',
           ),
         ],
-        'Bookings & reusable content': [
+        'Bookings & payments': [
           (
             'Review payments',
             'Bookings → Choose a submission',
@@ -686,12 +724,16 @@ class ManagerGuideButton extends StatelessWidget {
             ManagerDestination.payments,
             null,
           ),
+        ],
+        'Reports': [
           (
             'See booking drop-offs',
             'Customer journey → Sign in to analytics',
             ManagerDestination.analytics,
             null,
           ),
+        ],
+        'Reusable content': [
           (
             'Reuse pickup points or packing lists',
             'Reusable libraries → Choose a library',
@@ -733,7 +775,10 @@ class ManagerGuideButton extends StatelessWidget {
   ) {
     final (title, path, destination, section) = task;
     return ListTile(
-      leading: Icon(destination.icon),
+      leading: Icon(
+        destination.icon,
+        color: Theme.of(context).colorScheme.primary,
+      ),
       title: Text(title),
       subtitle: Text(path),
       trailing: const Icon(Icons.chevron_right),
@@ -769,7 +814,7 @@ class ManagerGuideButton extends StatelessWidget {
                       TextField(
                         onChanged: (value) => setState(() => query = value),
                         decoration: const InputDecoration(
-                          labelText: 'Find a task',
+                          labelText: 'What do you want to do?',
                           hintText: 'Try packing, holidays or payments',
                           prefixIcon: Icon(Icons.search),
                         ),

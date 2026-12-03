@@ -77,4 +77,24 @@ void main() {
       expect(chosen, ManagerDestination.deployment);
     },
   );
+
+  testWidgets('task search opens the departure pricing section', (tester) async {
+    ManagerDestination? target;
+    String? openedSection;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ManagerToolFinder(
+      onSelected: (_) {},
+      onTaskSelected: (destination, {section}) {
+        target = destination;
+        openedSection = section;
+      },
+    ))));
+    await tester.tap(find.byKey(const Key('find-manager-tool')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('manager-tool-search')), 'departure price');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Change a departure date or price'));
+    await tester.pumpAndSettle();
+    expect(target, ManagerDestination.trips);
+    expect(openedSection, 'dates');
+  });
 }
