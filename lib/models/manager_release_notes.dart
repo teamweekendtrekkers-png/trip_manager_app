@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.53.0+75': [
+    'Set Customer Journey to Today, Yesterday, 7 days, or Mobile only from the report shortcuts.',
+    'Use By trip to compare booking steps and filter to trips with dates currently available.',
+  ],
   '1.52.0+74': [
     'Dashboard shortcuts are grouped under Trip planning, Bookings & travellers, and Website & publishing.',
     'Open Check-in directly from the dashboard. The shortcut cards adapt to the available width.',

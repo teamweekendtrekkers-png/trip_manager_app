@@ -2,19 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/github_service.dart';
+import '../services/trip_date_utils.dart';
 import '../services/booking_review_filter.dart';
 import 'booking_review_screen.dart';
 import 'departure_management_screen.dart';
 import '../services/booking_review_service.dart';
 
 class AnalyticsScreen extends StatefulWidget {
-  const AnalyticsScreen({super.key, this.service});
+  const AnalyticsScreen({super.key, this.service, this.catalogue = const []});
   final BookingReviewService? service;
+  final List<Map<String, dynamic>> catalogue;
   @override
   State<AnalyticsScreen> createState() => _AnalyticsScreenState();
 }
 
-enum _ReportView { overview, traffic, demand, daily, checkout, team }
+enum _ReportView { overview, trips, traffic, demand, daily, checkout, team }
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
   late final BookingReviewService service;
@@ -24,6 +26,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   Map<String, dynamic>? report;
   int days = 30;
   bool hourlySubmissions = false;
+  bool bookableOnly = false;
   int? hourlyWeekday;
   _ReportView view = _ReportView.overview;
   DateTimeRange get period =>
@@ -150,6 +153,76 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       ),
     ),
   );
+  Widget tripBreakdown() {
+    final catalogue = {
+      for (final entry in widget.catalogue) entry['id']?.toString(): entry,
+    };
+    final trips = rows('trips').where((row) {
+      if (!bookableOnly) return true;
+      final entry = catalogue[row['trip_id']?.toString()];
+      return entry != null && entry['isActive'] != false &&
+          TripDateUtils.getUpcomingDateRanges(entry).isNotEmpty;
+    }).toList()
+      ..sort((a, b) {
+        int lost(Map<String, dynamic> row) =>
+            number(row['views']) - number(row['dates'] ?? row['checkouts']);
+        final byDrop = lost(b).compareTo(lost(a));
+        return byDrop == 0
+            ? number(b['views']).compareTo(number(a['views']))
+            : byDrop;
+      });
+
+    return section('Booking funnel by trip', [
+      if (catalogue.isNotEmpty)
+        FilterChip(
+          key: const Key('analytics-bookable-now'),
+          label: const Text('Bookable now'),
+          selected: bookableOnly,
+          onSelected: (value) => setState(() => bookableOnly = value),
+        ),
+      if (bookableOnly)
+        const Text('Uses the loaded website schedule. Past counts include all views in your selected period.'),
+      const Text('Sorted by journeys that stopped before choosing a date. Older reports use checkout counts when date counts are unavailable.'),
+      for (final row in trips)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text((catalogue[row['trip_id']]?['title'] ??
+              catalogue[row['trip_id']]?['name'] ??
+              row['trip_id'].toString().replaceAll('-', ' ')).toString()),
+          subtitle: Text([
+            "${number(row['views'])} viewed",
+            if (row['dates'] != null)
+              "${number(row['dates'])} chose a date",
+            "${number(row['checkouts'])} opened checkout",
+            if (row['payment'] != null)
+              "${number(row['payment'])} reached UPI",
+            "${number(row['submissions'])} submitted payment details",
+          ].join(' · ')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: busy ? null : () {
+            setState(() {
+              trip = row['trip_id'].toString();
+              view = _ReportView.overview;
+            });
+            load();
+          },
+        ),
+      if (trips.isEmpty) const Text('No trips match these filters.'),
+    ]);
+  }
+
+  void applyQuickFilter({DateTime? day, int? periodDays, String? deviceFilter}) {
+    setState(() {
+      if (day != null) custom = DateTimeRange(start: day, end: day);
+      if (periodDays != null) {
+        days = periodDays;
+        custom = null;
+      }
+      if (deviceFilter != null) device = deviceFilter;
+    });
+    load();
+  }
+
   Widget biggestDrop(List<Map<String, dynamic>> funnel) {
     var gap = 0;
     var next = 0;
@@ -493,6 +566,35 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   child: const Text('Sign in to analytics'),
                 ),
               ] else ...[
+                Text('Report filters', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    ActionChip(
+                      label: const Text('Today'),
+                      onPressed: busy ? null : () => applyQuickFilter(day: today),
+                    ),
+                    ActionChip(
+                      label: const Text('Yesterday'),
+                      onPressed: busy ? null : () => applyQuickFilter(
+                        day: DateTime(today.year, today.month, today.day - 1),
+                      ),
+                    ),
+                    ActionChip(
+                      label: const Text('7 days'),
+                      onPressed: busy ? null : () => applyQuickFilter(periodDays: 7),
+                    ),
+                    FilterChip(
+                      label: const Text('Mobile only'),
+                      selected: device == 'mobile',
+                      onSelected: busy ? null : (value) =>
+                          applyQuickFilter(deviceFilter: value ? 'mobile' : ''),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
                 Wrap(
                   spacing: 12,
                   runSpacing: 12,
@@ -593,7 +695,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 if (trip.isNotEmpty ||
                     device.isNotEmpty ||
                     custom != null ||
-                    days != 30)
+                    days != 30 || bookableOnly)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
@@ -603,6 +705,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                               setState(() {
                                 trip = '';
                                 device = '';
+                                bookableOnly = false;
                                 custom = null;
                                 days = 30;
                               });
@@ -620,6 +723,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     children: [
                       for (final (item, label) in const [
                         (_ReportView.overview, 'Overview'),
+                        (_ReportView.trips, 'By trip'),
                         (_ReportView.traffic, 'Traffic'),
                         (_ReportView.daily, 'By date'),
                         (_ReportView.demand, 'Demand'),
@@ -736,43 +840,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                             ),
                           ),
                       ]),
-                    section('Trips attracting interest', [
-                      for (final row in rows('trips'))
-                        ListTile(
-                          onTap: busy || trip == row['trip_id']
-                              ? null
-                              : () {
-                                  setState(
-                                    () => trip = row['trip_id'].toString(),
-                                  );
-                                  load();
-                                },
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(
-                            row['trip_id'].toString().replaceAll('-', ' '),
-                          ),
-                          subtitle: Text(
-                            [
-                              "${row['views']} views",
-                              if (row['dates'] != null)
-                                "${row['dates']} selected dates",
-                              "${row['checkouts']} checkouts",
-                              if (row['payment'] != null)
-                                "${row['payment']} reached payment",
-                              "${row['submissions']} submissions",
-                            ].join(' · '),
-                          ),
-                          trailing: Text(
-                            percent(
-                              number(row['submissions']),
-                              number(row['views']),
-                            ),
-                          ),
-                        ),
-                      if (rows('trips').isEmpty)
-                        const Text('No trips in this period.'),
-                    ]),
                   ],
+                  if (view == _ReportView.trips) tripBreakdown(),
                   if (view == _ReportView.traffic) ...[
                     section('Traffic sources', [
                       const Text(

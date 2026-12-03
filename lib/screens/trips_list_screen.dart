@@ -302,7 +302,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
         builder: (_) => const DepartureManagementScreen(),
       ),
       ManagerDestination.analytics => MaterialPageRoute<void>(
-        builder: (_) => const AnalyticsScreen(),
+        builder: (_) => AnalyticsScreen(catalogue: provider.baseTrips),
       ),
       ManagerDestination.bookingReview => MaterialPageRoute<void>(
         builder: (_) => const BookingReviewScreen(),

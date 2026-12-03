@@ -116,4 +116,24 @@ void main() {
     service.fail=false;await tester.tap(find.text('Try again'));await tester.pumpAndSettle();
     expect(find.text('Could not load analytics'),findsNothing);
   });
+
+  testWidgets('quick filters combine mobile with one day and show trips', (tester) async {
+    tester.view.physicalSize = const Size(850, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final service = FakeAnalytics();
+    await tester.pumpWidget(MaterialApp(home: AnalyticsScreen(service: service)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip, 'Mobile only'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ActionChip, 'Yesterday'));
+    await tester.pumpAndSettle();
+    expect(service.selectedDevice, 'mobile');
+    expect(service.selectedStart, service.selectedEnd);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'By trip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Booking funnel by trip'), findsOneWidget);
+    expect(find.textContaining('30 opened checkout'), findsOneWidget);
+  });
 }
