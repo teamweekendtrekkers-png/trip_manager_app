@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.52.0+74': [
+    'Dashboard shortcuts are grouped under Trip planning, Bookings & travellers, and Website & publishing.',
+    'Open Check-in directly from the dashboard. The shortcut cards adapt to the available width.',
+  ],
   '1.51.0+73': [
     'Find a tool now searches individual tasks and opens their editor sections.',
     'The Guide explains where to set a price for a single departure.',

@@ -156,11 +156,6 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
           context,
         ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
       ),
-      const SizedBox(height: 6),
-      Text(
-        'Open a workspace to manage trips, bookings or the website.',
-        style: Theme.of(context).textTheme.bodyMedium,
-      ),
       const SizedBox(height: 12),
       Align(
         alignment: Alignment.centerLeft,
@@ -187,17 +182,10 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
         ),
       ),
       const SizedBox(height: 12),
-      ManagerSetupChecklist(
-        configured: context.read<SettingsProvider>().isConfigured,
-        hasTrips: p.hasTrips,
-        hasPublished: p.lastPublishedCommit != null,
-        onConnection: () => go(ManagerDestination.settings),
-        onTrips: () => go(ManagerDestination.trips),
-        onPayments: () => go(ManagerDestination.payments),
-        onPublish: () => go(ManagerDestination.deployment),
-      ),
-      const SizedBox(height: 12),
+      _dashboardHeading('Trip planning'),
       ManagerCardGrid(
+        minWidth: 170,
+        maxColumns: 3,
         children: [
           _task(
             Icons.add_circle_outline,
@@ -221,6 +209,20 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
             () => go(ManagerDestination.trips),
           ),
           _task(
+            Icons.calendar_month_outlined,
+            'Departures',
+            'See upcoming trip dates',
+            () => go(ManagerDestination.batches),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      _dashboardHeading('Bookings & travellers'),
+      ManagerCardGrid(
+        minWidth: 170,
+        maxColumns: 3,
+        children: [
+          _task(
             Icons.fact_check_outlined,
             'Pending payments',
             'Review customer submissions',
@@ -235,21 +237,10 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
             key: const Key('dashboard-booking-review'),
           ),
           _task(
-            Icons.calendar_month_outlined,
-            'Departures',
-            'See upcoming trip dates',
-            () => go(ManagerDestination.batches),
-          ),
-        ],
-      ),
-      const SizedBox(height: 12),
-      ManagerCardGrid(
-        children: [
-          _task(
-            Icons.web_outlined,
-            'Edit website',
-            'Stories, trip order, colours and pages',
-            () => go(ManagerDestination.homepage),
+            Icons.how_to_reg_outlined,
+            'Check-in',
+            'Pickup lists and captain access',
+            () => go(ManagerDestination.checkIn),
           ),
           _task(
             Icons.insights_outlined,
@@ -260,6 +251,13 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
         ],
       ),
       const SizedBox(height: 8),
+      _dashboardHeading('Website & publishing'),
+      _task(
+        Icons.web_outlined,
+        'Edit website',
+        'Stories, trip order, colours and pages',
+        () => go(ManagerDestination.homepage),
+      ),
       Wrap(
         spacing: 8,
         runSpacing: 4,
@@ -299,6 +297,16 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
           ),
         ],
       ),
+      ManagerSetupChecklist(
+        configured: context.read<SettingsProvider>().isConfigured,
+        hasTrips: p.hasTrips,
+        hasPublished: p.lastPublishedCommit != null,
+        onConnection: () => go(ManagerDestination.settings),
+        onTrips: () => go(ManagerDestination.trips),
+        onPayments: () => go(ManagerDestination.payments),
+        onPublish: () => go(ManagerDestination.deployment),
+      ),
+      const SizedBox(height: 12),
       const SizedBox(height: 16),
       Text(
         'Needs attention (${attention.length})',
@@ -512,6 +520,11 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
     ];
   }
 
+  Widget _dashboardHeading(String label) => Padding(
+    padding: const EdgeInsets.only(top: 4, bottom: 8),
+    child: Text(label, style: Theme.of(context).textTheme.titleMedium),
+  );
+
   Widget _task(
     IconData icon,
     String title,
@@ -524,14 +537,23 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            Icon(
-              icon,
-              color: onTap == null
-                  ? Theme.of(context).disabledColor
-                  : Theme.of(context).colorScheme.primary,
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                icon,
+                size: 20,
+                color: onTap == null
+                    ? Theme.of(context).disabledColor
+                    : Theme.of(context).colorScheme.onPrimaryContainer,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
