@@ -907,13 +907,15 @@ class _TripEditScreenState extends State<TripEditScreen>
                                 ),
                                 ValueListenableBuilder<TextEditingValue>(
                                   valueListenable: _imageController,
-                                  builder: (context, value, _) => OutlinedButton.icon(
-                                    onPressed: value.text.trim().isEmpty
-                                        ? null
-                                        : () => _showDeviceImagePreview(value.text.trim()),
-                                    icon: const Icon(Icons.devices_outlined),
-                                    label: const Text('Preview on devices'),
-                                  ),
+                                  builder: (context, value, _) {
+                                    final path = value.text.trim();
+                                    if (path.isEmpty) return const SizedBox.shrink();
+                                    return OutlinedButton.icon(
+                                      onPressed: () => _showDeviceImagePreview(path),
+                                      icon: const Icon(Icons.devices_outlined),
+                                      label: const Text('Preview on devices'),
+                                    );
+                                  },
                                 ),
                               ],
                             ),
