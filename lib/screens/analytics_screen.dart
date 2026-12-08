@@ -16,7 +16,7 @@ class AnalyticsScreen extends StatefulWidget {
   State<AnalyticsScreen> createState() => _AnalyticsScreenState();
 }
 
-enum _ReportView { overview, trips, departures, traffic, demand, daily, checkout, team }
+enum _ReportView { overview, trips, departures, releases, traffic, demand, daily, checkout, team }
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
   late final BookingReviewService service;
@@ -213,6 +213,102 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           ),
         ),
       if (devices.isEmpty) const Text('No trip journeys in this period.'),
+    ]);
+  }
+
+  DateTime? _releaseDay;
+  ({String trip, String device, DateTimeRange before, DateTimeRange after,
+    Map<String, dynamic> earlier, Map<String, dynamic> later})? _releaseResult;
+  bool _comparingRelease = false;
+  String? _releaseError;
+
+  Future<void> _compareRelease() async {
+    final day = await showDatePicker(
+      context: context,
+      initialDate: _releaseDay ?? DateTime(today.year, today.month, today.day - 2),
+      firstDate: DateTime(today.year, today.month, today.day - 76),
+      lastDate: DateTime(today.year, today.month, today.day - 2),
+      helpText: 'Select the website release date (IST)',
+    );
+    if (!mounted || day == null || _comparingRelease) return;
+    DateTime shift(int offset) => DateTime(day.year, day.month, day.day + offset);
+    final daysAfter = DateTime.utc(today.year, today.month, today.day)
+        .difference(DateTime.utc(day.year, day.month, day.day)).inDays - 1;
+    final count = daysAfter.clamp(1, 7).toInt();
+    final before = DateTimeRange(start: shift(-13), end: shift(-14 + count));
+    final after = DateTimeRange(start: shift(1), end: shift(count));
+    final selectedTrip = trip;
+    final selectedDevice = device;
+    setState(() {
+      _comparingRelease = true;
+      _releaseDay = day;
+      _releaseError = null;
+      _releaseResult = null;
+    });
+    try {
+      Future<Map<String, dynamic>> fetch(DateTimeRange window) => service.analytics(
+        start: date(window.start),
+        end: date(window.end),
+        trip: selectedTrip,
+        device: selectedDevice,
+      );
+      final earlier = await fetch(before);
+      final later = await fetch(after);
+      if (mounted) {
+        setState(() => _releaseResult = (
+          trip: selectedTrip, device: selectedDevice, before: before, after: after,
+          earlier: earlier, later: later,
+        ));
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _releaseError = 'Could not compare these periods. Try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _comparingRelease = false);
+    }
+  }
+
+  Widget releaseComparison() {
+    final result = _releaseResult;
+    final matchesFilters = result != null && result.trip == trip && result.device == device;
+    int step(Map<String, dynamic> data, int index) {
+      final funnel = data['funnel'];
+      if (funnel is! List || index >= funnel.length) return 0;
+      final row = funnel[index];
+      return row is Map ? number(row['count']) : 0;
+    }
+
+    return section('Before and after a website release', [
+      const Text(
+        'Choose a release date. The report compares up to seven completed days after the release with matching weekdays before it, using the current Trip and Device filters.',
+      ),
+      OutlinedButton.icon(
+        onPressed: busy || _comparingRelease ? null : _compareRelease,
+        icon: const Icon(Icons.event_outlined),
+        label: Text(_releaseDay == null ? 'Choose release date' : 'Release: ${date(_releaseDay!)}'),
+      ),
+      if (_comparingRelease) const LinearProgressIndicator(),
+      if (_releaseError != null) Text(_releaseError!),
+      if (result != null && !matchesFilters)
+        const Text('Trip or Device changed. Select the release date again to recalculate.'),
+      if (result != null && matchesFilters) ...[
+        Text('Before: ${date(result.before.start)} to ${date(result.before.end)} · IST'),
+        Text('After: ${date(result.after.start)} to ${date(result.after.end)} · IST'),
+        for (final (index, label) in const [(0, 'Trip views'), (1, 'Chosen dates'), (2, 'Opened checkout'), (3, 'Reached UPI')])
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(label),
+            subtitle: Text(
+              "${step(result.earlier, index)} before · ${step(result.later, index)} after",
+            ),
+          ),
+        Text(
+          'View to checkout: ${percent(step(result.earlier, 2), step(result.earlier, 0))} before · '
+          '${percent(step(result.later, 2), step(result.later, 0))} after',
+        ),
+        const Text('Changes to tracking or traffic can also affect these numbers.'),
+      ],
     ]);
   }
 
@@ -833,6 +929,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         (_ReportView.overview, 'Overview'),
                         (_ReportView.trips, 'By trip'),
                         (_ReportView.departures, 'Departures'),
+                        (_ReportView.releases, 'Compare a release'),
                         (_ReportView.traffic, 'Traffic'),
                         (_ReportView.daily, 'By date'),
                         (_ReportView.demand, 'Demand'),
@@ -925,6 +1022,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         ),
                       ]),
                   ],
+                  if (view == _ReportView.releases) releaseComparison(),
                   if (view == _ReportView.departures) departureBreakdown(),
                   if (view == _ReportView.trips) tripBreakdown(),
                   if (view == _ReportView.traffic) ...[

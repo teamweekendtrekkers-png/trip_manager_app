@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.62.0+84': [
+    'Compare matched weekdays before and after a website release in Customer Journey.',
+  ],
   '1.61.0+83': [
     'Compare date selections and checkout starts for individual departures in Customer Journey.',
   ],
