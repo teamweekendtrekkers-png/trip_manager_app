@@ -332,6 +332,7 @@ class _DeploymentStatusScreenState extends State<DeploymentStatusScreen>
                     ),
                   ],
                   const SizedBox(height: 16),
+                  if (_monitorState?.run case final run?) _buildPublishReceipt(run),
                   if (_builds.isNotEmpty) _buildBuildsHistory(),
                   const SizedBox(height: 16),
                   if (_siteStatus != null) _buildSiteInfo(),
@@ -363,6 +364,44 @@ class _DeploymentStatusScreenState extends State<DeploymentStatusScreen>
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildPublishReceipt(WorkflowRunResult run) {
+    final timestamp = DateTime.tryParse(run.updatedAt ?? '')?.toLocal();
+    final status = run.isSuccess
+        ? 'Deployment workflow succeeded'
+        : run.isFailure
+        ? 'Deployment workflow failed'
+        : 'Workflow status: ${run.conclusion ?? run.status ?? 'Waiting'}';
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Publishing receipt', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Text(status),
+            if (run.commitMessage case final message? when message.isNotEmpty)
+              Text(message),
+            if (_trackedSha case final commit?) SelectableText(commit),
+            if (timestamp != null)
+              Text(
+                'Workflow updated ${MaterialLocalizations.of(context).formatMediumDate(timestamp)} at ${_formatTime(timestamp)} (local time)',
+              ),
+            if (run.isFailure)
+              const Text('Open the workflow to see the failed step or retry it in GitHub.'),
+            if (run.htmlUrl case final url?)
+              TextButton.icon(
+                onPressed: () => _launchUrl(url),
+                icon: const Icon(Icons.open_in_new),
+                label: const Text('Open workflow details'),
+              ),
+          ],
+        ),
+      ),
     );
   }
 

@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.55.0+77': [
+    'See the exact change, workflow result and time in a publishing receipt, with a link to the workflow details.',
+  ],
   '1.54.0+76': [
     'Find payment review, missing dates and publishing failures near the top of the dashboard.',
     'Open captain access, pickup lists and bookings for a selected departure.',
