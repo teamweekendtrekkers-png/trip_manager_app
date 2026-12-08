@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.61.0+83': [
+    'Compare date selections and checkout starts for individual departures in Customer Journey.',
+  ],
   '1.60.0+82': [
     'Compare checkout errors by platform and screen width when the device breakdown is available.',
   ],

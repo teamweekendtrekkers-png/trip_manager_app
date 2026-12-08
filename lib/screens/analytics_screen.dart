@@ -16,7 +16,7 @@ class AnalyticsScreen extends StatefulWidget {
   State<AnalyticsScreen> createState() => _AnalyticsScreenState();
 }
 
-enum _ReportView { overview, trips, traffic, demand, daily, checkout, team }
+enum _ReportView { overview, trips, departures, traffic, demand, daily, checkout, team }
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
   late final BookingReviewService service;
@@ -213,6 +213,51 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           ),
         ),
       if (devices.isEmpty) const Text('No trip journeys in this period.'),
+    ]);
+  }
+
+  bool _sortDeparturesByDemand = false;
+
+  Widget departureBreakdown() {
+    final departures = rows('departure_opportunities').toList();
+    final titles = {
+      for (final entry in widget.catalogue)
+        entry['id']?.toString(): (entry['title'] ?? entry['name'])?.toString(),
+    };
+    if (_sortDeparturesByDemand) {
+      departures.sort((a, b) => number(b['selected']).compareTo(number(a['selected'])));
+    }
+
+    return section('Compare departures', [
+      const Text(
+        'Shows up to 10 departures and device combinations with the most drop-offs in this period.',
+      ),
+      if (departures.isNotEmpty)
+        FilterChip(
+          label: const Text('Sort by date selections'),
+          selected: _sortDeparturesByDemand,
+          onSelected: (value) => setState(() => _sortDeparturesByDemand = value),
+        ),
+      for (final row in departures)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            "${titles[row['trip_id']] ?? row['trip_id'].toString().replaceAll('-', ' ')} · ${row['day']}",
+          ),
+          subtitle: Text(
+            "${row['device']} · ${row['selected']} selected · ${row['checkout']} opened checkout · "
+            "${row['dropped']} stopped before checkout"
+            "${number(row['selected']) < 20 ? ' · Small sample' : ''}",
+          ),
+          trailing: Text(percent(number(row['checkout']), number(row['selected']))),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => DepartureManagementScreen(tripId: row['trip_id'].toString()),
+            ),
+          ),
+        ),
+      if (departures.isEmpty)
+        const Text('No tracked departure selections match these filters.'),
     ]);
   }
 
@@ -787,6 +832,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       for (final (item, label) in const [
                         (_ReportView.overview, 'Overview'),
                         (_ReportView.trips, 'By trip'),
+                        (_ReportView.departures, 'Departures'),
                         (_ReportView.traffic, 'Traffic'),
                         (_ReportView.daily, 'By date'),
                         (_ReportView.demand, 'Demand'),
@@ -878,32 +924,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                           'Recent sessions may still be in progress. Leaving this funnel does not prove why someone stopped.',
                         ),
                       ]),
-                    if (rows('departure_opportunities').isNotEmpty)
-                      section('Departure checkout opportunities', [
-                        const Text(
-                          'Date selections and checkout starts for the same departure and device. Ongoing journeys may still convert.',
-                        ),
-                        for (final row in rows('departure_opportunities'))
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(
-                              "${row['trip_id'].toString().replaceAll('-', ' ')} · ${row['day']}",
-                            ),
-                            subtitle: Text(
-                              "${row['device']} · ${row['selected']} selected · ${row['checkout']} opened checkout"
-                              "${number(row['selected']) >= 20 ? ' · ${row['dropped']} did not open checkout' : ' · Small sample'}",
-                            ),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => DepartureManagementScreen(
-                                  tripId: row['trip_id'].toString(),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ]),
                   ],
+                  if (view == _ReportView.departures) departureBreakdown(),
                   if (view == _ReportView.trips) tripBreakdown(),
                   if (view == _ReportView.traffic) ...[
                     if (report!.containsKey('device_breakdown')) deviceBreakdown(),

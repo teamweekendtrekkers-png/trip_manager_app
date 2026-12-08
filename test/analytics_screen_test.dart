@@ -25,6 +25,10 @@ class FakeAnalytics extends BookingReviewService {
         {'label':'Submitted payment details','count':12},
       ],
       'trips':[{'trip_id':'kannur-theyyam','views':50,'checkouts':30,'submissions':10}],
+      'departure_opportunities': [
+        {'trip_id': 'kannur-theyyam', 'day': '2026-12-25', 'device': 'mobile',
+         'selected': 10, 'checkout': 4, 'dropped': 6},
+      ],
       'sources':[{'source':'instagram','sessions':60,'submissions':8}],
       'devices':[{'device':'mobile','sessions':75,'submissions':10}],
       'hourly': [{'weekday': 3, 'hour': 14, 'sessions': 20, 'submissions': 3}],
@@ -135,5 +139,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Booking funnel by trip'), findsOneWidget);
     expect(find.textContaining('30 opened checkout'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Departures'));
+    await tester.pumpAndSettle();
+    expect(find.text('Compare departures'), findsOneWidget);
+    expect(find.textContaining('10 selected · 4 opened checkout'), findsOneWidget);
   });
 }
