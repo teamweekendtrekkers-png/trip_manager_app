@@ -232,6 +232,167 @@ class _DepartureManagementScreenState extends State<DepartureManagementScreen> {
     );
   }
 
+  Future<void> _editSelectedDepartures(
+    TripsProvider provider,
+    Map<String, dynamic> trip,
+  ) async {
+    final scope = provider.draftScope;
+    final id = trip['id'].toString();
+    final labels = <String, String>{};
+    for (final label in (trip['availableDates'] as List? ?? []).whereType<String>()) {
+      final range = TripDateUtils.parse(label);
+      if (range != null && TripDateUtils.bookingCutoff(range, trip).isAfter(DateTime.now())) {
+        labels.putIfAbsent(range.key, () => label);
+      }
+    }
+    if (labels.isEmpty) return;
+    final selected = <String>{};
+    var operation = 'price';
+    var enteredPrice = '';
+    var note = '';
+    const actions = {
+      'price': 'Set a fare',
+      'standard': 'Use standard fare',
+      'closed': 'Close booking',
+      'available': 'Reopen booking',
+    };
+    int? amount() => int.tryParse(enteredPrice.trim());
+    final reviewing = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Edit multiple departures'),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: operation,
+                    decoration: const InputDecoration(labelText: 'Change to apply'),
+                    items: [
+                      for (final action in actions.entries)
+                        DropdownMenuItem(value: action.key, child: Text(action.value)),
+                    ],
+                    onChanged: (value) => setDialogState(() => operation = value!),
+                  ),
+                  if (operation == 'price') ...[
+                    TextFormField(
+                      initialValue: enteredPrice,
+                      decoration: const InputDecoration(labelText: 'Price per traveller (₹)'),
+                      keyboardType: TextInputType.number,
+                      onChanged: (value) => setDialogState(() => enteredPrice = value),
+                    ),
+                    TextFormField(
+                      initialValue: note,
+                      maxLength: 120,
+                      decoration: const InputDecoration(labelText: 'Optional note'),
+                      onChanged: (value) => note = value,
+                    ),
+                  ],
+                  for (final date in labels.entries)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(date.value),
+                      value: selected.contains(date.key),
+                      onChanged: (checked) => setDialogState(() {
+                        if (checked == true) {
+                          selected.add(date.key);
+                        } else {
+                          selected.remove(date.key);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: selected.isEmpty ||
+                      (operation == 'price' && !((amount() ?? 0) > 0 && amount()! <= 1000000000))
+                  ? null
+                  : () => Navigator.pop(dialogContext, true),
+              child: Text('Preview ${selected.length} dates'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (reviewing != true || !mounted) return;
+    final description = operation == 'price'
+        ? '${TripPricing.money(amount()!)} per traveller${note.trim().isEmpty ? '' : ' · ${note.trim()}'}'
+        : actions[operation]!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Review departure changes'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(description),
+              const SizedBox(height: 8),
+              for (final key in selected) Text(labels[key]!),
+              const SizedBox(height: 8),
+              const Text('These changes stay in your draft until you publish.'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save to draft')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || provider.isLoading || provider.draftScope != scope) return;
+    final index = provider.getTripIndexById(id);
+    if (index == null) return;
+    var updated = Map<String, dynamic>.from(provider.trips[index]);
+    final current = {
+      for (final label in (updated['availableDates'] as List? ?? []))
+        TripDateUtils.parse(label.toString())?.key,
+    };
+    if (!current.containsAll(selected)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Departure dates changed. Select the dates again.')),
+      );
+      return;
+    }
+    if (operation == 'price' || operation == 'standard') {
+      final prices = Map<String, dynamic>.from(updated['departurePricing'] as Map? ?? {});
+      for (final key in selected) {
+        if (operation == 'price') {
+          prices[key] = {'price': amount()!, 'note': note.trim()};
+        } else {
+          prices.remove(key);
+        }
+      }
+      if (prices.isEmpty) {
+        updated.remove('departurePricing');
+      } else {
+        updated['departurePricing'] = prices;
+      }
+    } else {
+      for (final key in selected) {
+        updated = setDepartureStatus(updated, key, operation);
+      }
+    }
+    provider.updateTrip(index, updated);
+    await provider.flushDraft();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(provider.draftError ?? 'Saved ${selected.length} departure changes to draft.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<TripsProvider>();
@@ -322,6 +483,17 @@ class _DepartureManagementScreenState extends State<DepartureManagementScreen> {
                               : '${TripDateUtils.getUpcomingDateRanges(trip).length} bookable departures',
                         ),
                       ),
+                      if ((trip['availableDates'] as List? ?? []).isNotEmpty)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: provider.isLoading
+                                ? null
+                                : () => _editSelectedDepartures(provider, trip),
+                            icon: const Icon(Icons.playlist_add_check),
+                            label: const Text('Edit multiple departures'),
+                          ),
+                        ),
                       for (final label
                           in (trip['availableDates'] as List? ?? [])
                               .whereType<String>())

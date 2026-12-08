@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.58.0+80': [
+    'Set fares or update availability for several dates on one trip. Preview the selected departures before saving a draft.',
+  ],
   '1.57.0+79': [
     'Compare Customer Journey by platform, browser and screen width when device analytics data is available.',
   ],
