@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.59.0+81': [
+    'See expected travellers and missing pickup choices, and copy check-in counts for captain handover.',
+  ],
   '1.58.0+80': [
     'Set fares or update availability for several dates on one trip. Preview the selected departures before saving a draft.',
   ],

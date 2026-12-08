@@ -236,12 +236,19 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
           body: _content(),
         );
 
+  bool _pickupMissingOnly = false;
+
   List<Widget> _pickupList() {
     final groups = <String, List<Map<String, dynamic>>>{};
     for (final booking in bookings) {
-      final stop = booking['stop'] as String? ?? 'Pickup not selected';
+      final value = booking['stop']?.toString().trim() ?? '';
+      final stop = value.isEmpty ? 'Pickup not selected' : value;
       (groups[stop] ??= []).add(booking);
     }
+    int people(List<Map<String, dynamic>> rows) => rows.fold(
+      0, (total, row) => total + ((row['people'] as num?)?.toInt() ?? 0),
+    );
+    final missing = people(groups['Pickup not selected'] ?? const []);
     return [
       OutlinedButton.icon(
         onPressed: busy ? null : () => _load(),
@@ -250,7 +257,26 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
       ),
       if (!busy && error == null && bookings.isEmpty)
         const Text('No confirmed bookings for this departure.'),
-      for (final group in groups.entries)
+      if (bookings.isNotEmpty)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${people(bookings)} confirmed travellers expected'),
+                Text('$missing travellers without a pickup point'),
+                if (missing > 0)
+                  FilterChip(
+                    label: const Text('Missing pickup only'),
+                    selected: _pickupMissingOnly,
+                    onSelected: (value) => setState(() => _pickupMissingOnly = value),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      for (final group in groups.entries.where((entry) => !(_pickupMissingOnly && missing > 0) || entry.key == 'Pickup not selected'))
         Card(
           child: Column(
             children: [

@@ -616,6 +616,30 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                           : '${rows.length} parties',
                     ),
                   ),
+                if (rows.isNotEmpty)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.copy_outlined),
+                    label: const Text('Copy handover counts'),
+                    onPressed: () async {
+                      final counts = <String, int>{};
+                      for (final row in rows) {
+                        final stopName = stopLabels[row['stop']]?['name']?.toString() ??
+                            'Pickup not selected';
+                        counts.update(stopName, (total) => total + _total([row]),
+                            ifAbsent: () => _total([row]));
+                      }
+                      await Clipboard.setData(ClipboardData(text: [
+                        '${_total(rows)} travellers checked in · ${rows.length} parties',
+                        for (final entry in counts.entries)
+                          '${entry.key}: ${entry.value} travellers',
+                      ].join('\n')));
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Handover counts copied')),
+                        );
+                      }
+                    },
+                  ),
                 for (final id in groups)
                   Card(
                     child: Column(
