@@ -109,6 +109,12 @@ class _DepartureManagementScreenState extends State<DepartureManagementScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text(
+                (trip['title'] ?? trip['id']).toString(),
+                style: Theme.of(dialogContext).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              const Text('Availability & price'),
               Text('Draft: ${fare(draftFare)} per person · $status'),
               if (previousStatus != null)
                 Text(
@@ -140,6 +146,7 @@ class _DepartureManagementScreenState extends State<DepartureManagementScreen> {
                   },
                 ),
               ],
+              if (liveDate != null) const Text('Pickup & check-in'),
               if (liveDate != null)
                 TextButton.icon(
                   icon: const Icon(Icons.open_in_new),
@@ -183,6 +190,21 @@ class _DepartureManagementScreenState extends State<DepartureManagementScreen> {
                     }
                   },
                 ),
+              if (liveDate != null) ...[
+                const SizedBox(height: 8),
+                const Text('Captain access'),
+                TextButton.icon(
+                  icon: const Icon(Icons.key_outlined),
+                  label: const Text('Manage captain access for this date'),
+                  onPressed: () => openPickupOrganizer(dialogContext, {
+                    'trek': (published?['title'] ?? trip['title']).toString(),
+                    'date': range.key.split('/').first,
+                    'view': 'access',
+                  }),
+                ),
+                const SizedBox(height: 8),
+                const Text('Bookings'),
+              ],
               if (liveDate != null)
                 TextButton.icon(
                   icon: const Icon(Icons.receipt_long_outlined),

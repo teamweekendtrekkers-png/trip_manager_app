@@ -182,6 +182,41 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
         ),
       ),
       const SizedBox(height: 12),
+      _dashboardHeading('Needs attention'),
+      ManagerCardGrid(
+        minWidth: 200,
+        children: [
+          if (recentRuns.firstOrNull?.isFailure == true)
+            _task(
+              Icons.error_outline,
+              'Website deployment failed',
+              'Open publishing status to review the failure',
+              () => go(ManagerDestination.deployment),
+            ),
+          if (missing.isNotEmpty)
+            _task(
+              Icons.event_busy_outlined,
+              '${missing.length} trips need dates',
+              'Open Manage departures',
+              () => go(ManagerDestination.departureManagement),
+            ),
+          _task(
+            Icons.fact_check_outlined,
+            'Pending payments',
+            'Review customer submissions',
+            widget.onPendingBookings ??
+                () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const BookingReviewScreen(
+                      initialFilter: BookingReviewFilter.pending,
+                    ),
+                  ),
+                ),
+            key: const Key('dashboard-booking-review'),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
       _dashboardHeading('Trip planning'),
       ManagerCardGrid(
         minWidth: 170,
@@ -222,20 +257,6 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
         minWidth: 170,
         maxColumns: 3,
         children: [
-          _task(
-            Icons.fact_check_outlined,
-            'Pending payments',
-            'Review customer submissions',
-            widget.onPendingBookings ??
-                () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const BookingReviewScreen(
-                      initialFilter: BookingReviewFilter.pending,
-                    ),
-                  ),
-                ),
-            key: const Key('dashboard-booking-review'),
-          ),
           _task(
             Icons.how_to_reg_outlined,
             'Check-in',

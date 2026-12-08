@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.54.0+76': [
+    'Find payment review, missing dates and publishing failures near the top of the dashboard.',
+    'Open captain access, pickup lists and bookings for a selected departure.',
+  ],
   '1.53.0+75': [
     'Set Customer Journey to Today, Yesterday, 7 days, or Mobile only from the report shortcuts.',
     'Use By trip to compare booking steps and filter to trips with dates currently available.',
