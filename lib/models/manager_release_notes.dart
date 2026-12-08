@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.57.0+79': [
+    'Compare Customer Journey by platform, browser and screen width when device analytics data is available.',
+  ],
   '1.56.0+78': [
     'Preview the trip card and gallery image crops on phone, tablet and desktop before publishing.',
   ],

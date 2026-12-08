@@ -153,6 +153,58 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       ),
     ),
   );
+  Widget deviceBreakdown() {
+    final devices = rows('device_breakdown');
+    final intent = report?['booking_intent'];
+    final bookable = devices.fold(0, (total, row) => total + number(row['bookable_views']));
+    final chosen = devices.fold(0, (total, row) => total + number(row['bookable_dates']));
+    final opened = devices.fold(0, (total, row) => total + number(row['bookable_checkouts']));
+    final unavailable = devices.fold(0, (total, row) => total + number(row['unavailable_views']));
+    String label(Object? value) => switch (value) {
+      'android' => 'Android',
+      'ios' => 'iPhone / iPad',
+      'windows' => 'Windows',
+      'macos' => 'macOS',
+      'chrome' => 'Chrome',
+      'safari' => 'Safari',
+      'edge' => 'Edge',
+      'firefox' => 'Firefox',
+      'under360' => 'Under 360 px',
+      '960plus' => '960 px and up',
+      'other' => 'Other',
+      'unknown' || null => 'Unknown',
+      _ => '$value px',
+    };
+    return section('Device and screen width', [
+      const Text('Uses the width of the website at the trip view. Earlier visits may appear as Unknown.'),
+      if (bookable + unavailable > 0) ...[
+        const SizedBox(height: 8),
+        Text('Trips with dates: $bookable viewed · $chosen chose a date · $opened opened checkout'),
+        Text('Trips without dates: $unavailable viewed'),
+      ],
+      if (intent is Map && intent.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text(
+          "Sessions: ${number(intent['dates_opened'])} opened dates · "
+          "${number(intent['checkout_clicked'])} tapped Continue · "
+          "${number(intent['whatsapp_clicked'])} opened WhatsApp",
+        ),
+      ],
+      for (final row in devices)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            "${label(row['platform'])} · ${label(row['width_band'])} · ${label(row['browser'])}",
+          ),
+          subtitle: Text(
+            "${number(row['journeys'])} viewed · ${number(row['dates'])} chose a date · "
+            "${number(row['checkouts'])} opened checkout · ${number(row['payment'])} reached UPI",
+          ),
+        ),
+      if (devices.isEmpty) const Text('No trip journeys in this period.'),
+    ]);
+  }
+
   Widget tripBreakdown() {
     final catalogue = {
       for (final entry in widget.catalogue) entry['id']?.toString(): entry,
@@ -843,6 +895,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   ],
                   if (view == _ReportView.trips) tripBreakdown(),
                   if (view == _ReportView.traffic) ...[
+                    if (report!.containsKey('device_breakdown')) deviceBreakdown(),
                     section('Traffic sources', [
                       const Text(
                         'First source within the tracked session. Unknown campaigns are grouped; campaign names and full URLs are not stored.',
