@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.60.0+82': [
+    'Compare checkout errors by platform and screen width when the device breakdown is available.',
+  ],
   '1.59.0+81': [
     'See expected travellers and missing pickup choices, and copy check-in counts for captain handover.',
   ],

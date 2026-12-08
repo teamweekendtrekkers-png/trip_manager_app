@@ -153,14 +153,17 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       ),
     ),
   );
-  Widget deviceBreakdown() {
-    final devices = rows('device_breakdown');
-    final intent = report?['booking_intent'];
-    final bookable = devices.fold(0, (total, row) => total + number(row['bookable_views']));
-    final chosen = devices.fold(0, (total, row) => total + number(row['bookable_dates']));
-    final opened = devices.fold(0, (total, row) => total + number(row['bookable_checkouts']));
-    final unavailable = devices.fold(0, (total, row) => total + number(row['unavailable_views']));
-    String label(Object? value) => switch (value) {
+  String checkoutIssueLabel(Object? code) => switch (code) {
+    'qr_failed' => 'QR image did not load',
+    'pickup_missing' => 'Pickup point needed',
+    'invalid_traveller_details' => 'Traveller details incomplete or invalid',
+    'date_unavailable' => 'Departure no longer available',
+    'booking_submit_failed' => 'Booking submission failed',
+    'payment_unavailable' => 'Payment options unavailable',
+    _ => 'Checkout could not continue',
+  };
+
+  String deviceLabel(Object? value) => switch (value) {
       'android' => 'Android',
       'ios' => 'iPhone / iPad',
       'windows' => 'Windows',
@@ -175,6 +178,14 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       'unknown' || null => 'Unknown',
       _ => '$value px',
     };
+
+  Widget deviceBreakdown() {
+    final devices = rows('device_breakdown');
+    final intent = report?['booking_intent'];
+    final bookable = devices.fold(0, (total, row) => total + number(row['bookable_views']));
+    final chosen = devices.fold(0, (total, row) => total + number(row['bookable_dates']));
+    final opened = devices.fold(0, (total, row) => total + number(row['bookable_checkouts']));
+    final unavailable = devices.fold(0, (total, row) => total + number(row['unavailable_views']));
     return section('Device and screen width', [
       const Text('Uses the width of the website at the trip view. Earlier visits may appear as Unknown.'),
       if (bookable + unavailable > 0) ...[
@@ -194,7 +205,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(
-            "${label(row['platform'])} · ${label(row['width_band'])} · ${label(row['browser'])}",
+            "${deviceLabel(row['platform'])} · ${deviceLabel(row['width_band'])} · ${deviceLabel(row['browser'])}",
           ),
           subtitle: Text(
             "${number(row['journeys'])} viewed · ${number(row['dates'])} chose a date · "
@@ -965,17 +976,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       for (final row in rows('errors'))
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: Text(switch (row['code']) {
-                            'qr_failed' => 'QR image did not load',
-                            'pickup_missing' => 'Pickup point needed',
-                            'invalid_traveller_details' =>
-                              'Traveller details incomplete or invalid',
-                            'date_unavailable' =>
-                              'Departure no longer available',
-                            'booking_submit_failed' =>
-                              'Booking submission failed',
-                            _ => 'Checkout could not continue',
-                          }),
+                          title: Text(checkoutIssueLabel(row['code'])),
                           trailing: Text('${row['sessions']} sessions'),
                         ),
                       if (rows('errors').isEmpty)
@@ -983,6 +984,19 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                           'No tracked checkout errors in this period.',
                         ),
                     ]),
+                    if (rows('checkout_error_breakdown').isNotEmpty)
+                      section('Checkout errors by screen width', [
+                        const Text('Each row counts affected sessions. A session can appear in more than one row.'),
+                        for (final row in rows('checkout_error_breakdown'))
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(checkoutIssueLabel(row['code'])),
+                            subtitle: Text(
+                              "${deviceLabel(row['platform'])} · ${deviceLabel(row['width_band'])}",
+                            ),
+                            trailing: Text("${number(row['sessions'])} sessions"),
+                          ),
+                      ]),
                     section('Payment engagement', [
                       Text(
                         '${number((report!['engagement'] as Map?)?['upi_copied'])} sessions clicked Copy UPI ID · ${number((report!['engagement'] as Map?)?['qr_downloaded'])} clicked Download QR',
