@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.56.0+78': [
+    'Preview the trip card and gallery image crops on phone, tablet and desktop before publishing.',
+  ],
   '1.55.0+77': [
     'See the exact change, workflow result and time in a publishing receipt, with a link to the workflow details.',
   ],

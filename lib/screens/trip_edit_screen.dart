@@ -905,6 +905,16 @@ class _TripEditScreenState extends State<TripEditScreen>
                                     ),
                                   ),
                                 ),
+                                ValueListenableBuilder<TextEditingValue>(
+                                  valueListenable: _imageController,
+                                  builder: (context, value, _) => OutlinedButton.icon(
+                                    onPressed: value.text.trim().isEmpty
+                                        ? null
+                                        : () => _showDeviceImagePreview(value.text.trim()),
+                                    icon: const Icon(Icons.devices_outlined),
+                                    label: const Text('Preview on devices'),
+                                  ),
+                                ),
                               ],
                             ),
                             const SizedBox(height: 16),
@@ -1316,6 +1326,84 @@ class _TripEditScreenState extends State<TripEditScreen>
           ),
     ),
   );
+
+  Future<void> _showDeviceImagePreview(String mainImage) async {
+    final cardOverride = _tripData['cardImage']?.toString().trim() ?? '';
+    final gallery = (_tripData['galleryImages'] as List? ?? [])
+        .whereType<String>()
+        .where((path) => path.startsWith('images/') && !path.contains('..'));
+    final cardImage = cardOverride.isEmpty ? mainImage : cardOverride;
+    final pageImage = gallery.firstOrNull ?? mainImage;
+    var selected = 0;
+    const devices = ['Phone', 'Tablet', 'Desktop'];
+    const galleryRatios = [16 / 10, 16 / 9, 4 / 3];
+
+    Widget crop(String path, double ratio, Object? focal) => AspectRatio(
+      aspectRatio: ratio,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.network(
+          _getImageUrl(path),
+          fit: BoxFit.cover,
+          alignment: switch (focal) {
+            'top' => Alignment.topCenter,
+            'bottom' => Alignment.bottomCenter,
+            'left' => Alignment.centerLeft,
+            'right' => Alignment.centerRight,
+            _ => Alignment.center,
+          },
+          errorBuilder: (_, _, _) => const Center(
+            child: Text('Could not load the image.'),
+          ),
+        ),
+      ),
+    );
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Preview on devices'),
+          content: SizedBox(
+            width: 510,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (var i = 0; i < devices.length; i++)
+                        ChoiceChip(
+                          label: Text(devices[i]),
+                          selected: selected == i,
+                          onSelected: (_) => setDialogState(() => selected = i),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(cardOverride.isEmpty ? 'Trip list card' : 'Trip list card · separate cover'),
+                  const SizedBox(height: 6),
+                  crop(cardImage, selected == 0 ? 1.9 : 16 / 9, _tripData['cardFocalPoint']),
+                  const SizedBox(height: 14),
+                  Text(gallery.isEmpty ? 'Trip page gallery' : 'Trip page gallery · first gallery photo'),
+                  const SizedBox(height: 6),
+                  crop(pageImage, galleryRatios[selected], _tripData['imageFocalPoint']),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   void _previewDraft() {
     Navigator.push(
