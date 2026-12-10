@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.66.0+88': [
+    'Open the relevant departure or checkout report from the largest drop-off card.',
+  ],
   '1.65.0+87': [
     'Compare payment submissions per 100 active sessions across the same weekdays.',
   ],

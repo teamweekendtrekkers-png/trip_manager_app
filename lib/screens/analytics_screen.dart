@@ -448,12 +448,26 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       'Submitted payment details' => 'Check that the UPI QR and payment submission instructions are easy to use.',
       _ => null,
     };
+    final (destination, action) = switch (funnel[next]['label']?.toString()) {
+      'Selected a date' => (_ReportView.departures, 'Compare departures'),
+      'Opened checkout' ||
+      'Reached UPI payment' ||
+      'Submitted payment details' => (_ReportView.checkout, 'Open checkout analysis'),
+      _ => (_ReportView.trips, 'Compare trips'),
+    };
     return section('Largest drop-off', [
       Text('${funnel[next - 1]['label']} → ${funnel[next]['label']}'),
       Text(
         '$gap of $previous journeys did not reach the next step (${percent(gap, previous)}).',
       ),
       if (suggestion != null) Text(suggestion),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: OutlinedButton(
+          onPressed: () => setState(() => view = destination),
+          child: Text(action),
+        ),
+      ),
     ]);
   }
 
