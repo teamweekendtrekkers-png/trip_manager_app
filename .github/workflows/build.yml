@@ -111,6 +111,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+      - name: Ensure ZIP extraction is available
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            choco install unzip --yes --no-progress
+          fi
+          command -v unzip
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
