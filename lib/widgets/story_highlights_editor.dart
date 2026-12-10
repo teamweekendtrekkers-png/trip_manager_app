@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../models/homepage_config.dart';
@@ -12,6 +14,7 @@ class StoryHighlightsEditor extends StatelessWidget {
     required this.choosePhoto,
     required this.previewPhoto,
     this.photoUrl,
+    this.localPhotoBytes,
   });
 
   final Map<String, dynamic> value;
@@ -21,6 +24,7 @@ class StoryHighlightsEditor extends StatelessWidget {
   final Future<String?> Function(BuildContext) choosePhoto;
   final Widget Function(String) previewPhoto;
   final String Function(String)? photoUrl;
+  final Uint8List? Function(String)? localPhotoBytes;
 
   Future<void> _edit(
     BuildContext context,
@@ -109,6 +113,7 @@ class StoryHighlightsEditor extends StatelessWidget {
                             defaultImage: image,
                             singlePreviewLabel: 'Story cover',
                             imageUrl: photoUrl!,
+                            localPhotoBytes: localPhotoBytes,
                             slots: const {
                               'coverSmallPhone': ('Small phone', 'small-phone', 256, 256),
                               'coverLargePhone': ('Large phone', 'large-phone', 320, 320),

@@ -1232,6 +1232,10 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                                     const Icon(Icons.broken_image_outlined),
                               );
                         },
+                        localPhotoBytes: (path) {
+                          final staged = _stagedStoryCover(path);
+                          return staged == null ? null : base64Decode(staged);
+                        },
                         photoUrl: (path) => path.startsWith('https://')
                             ? path
                             : 'https://raw.githubusercontent.com/${_target.repositoryOwner}/${_target.repositoryName}/${_target.branch}/$path',

@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.70.0+92': [
+    'Crop the existing default photo for any device slot without uploading the original again.',
+  ],
   '1.69.0+91': [
     'Crop device-specific homepage hero photos, story covers and traveller collage photos.',
     'Find your tasks sooner in the phone menu and see clearer editing section descriptions.',

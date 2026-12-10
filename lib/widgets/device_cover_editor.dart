@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 import '../models/trip_card_settings.dart';
@@ -22,12 +23,14 @@ class DeviceCoverEditor extends StatefulWidget {
     this.placement,
     this.slots = TripCardSettings.deviceCovers,
     this.singlePreviewLabel,
+    this.localPhotoBytes,
   });
 
   final Map<String, dynamic> trip;
   final String? placement;
   final Map<String, (String, String, int, int)> slots;
   final String? singlePreviewLabel;
+  final Uint8List? Function(String)? localPhotoBytes;
   final String defaultImage;
   final String Function(String) imageUrl;
   final void Function(String, String?) onChanged;
@@ -36,17 +39,19 @@ class DeviceCoverEditor extends StatefulWidget {
   State<DeviceCoverEditor> createState() => _DeviceCoverEditorState();
 }
 
+enum _CoverSource { upload, library, defaultPhoto }
+
 class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
   late String field = widget.slots.keys.first;
   bool busy = false;
 
-  Future<void> choose({required bool upload}) async {
+  Future<void> choose(_CoverSource source) async {
     final selected = field;
     final (_, folder, width, height) = widget.slots[selected]!;
     final settings = context.read<SettingsProvider>().settings.copyWith();
     setState(() => busy = true);
     try {
-      if (!upload) {
+      if (source == _CoverSource.library) {
         final path = await Navigator.push<String>(
           context,
           MaterialPageRoute(
@@ -68,10 +73,11 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
       if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(tripId)) {
         throw StateError('Save the trip before uploading a device cover.');
       }
-      final photo = await ImagePicker().pickImage(source: ImageSource.gallery);
-      if (photo == null || !mounted) return;
-      final bytes = await photo.readAsBytes();
-      if (!mounted) return;
+      final bytes = source == _CoverSource.defaultPhoto
+          ? await _readDefaultPhoto()
+          : await (await ImagePicker().pickImage(source: ImageSource.gallery))
+              ?.readAsBytes();
+      if (bytes == null || !mounted) return;
       final alignment = await showDialog<Alignment>(
         context: context,
         builder: (_) => _CropDialog(bytes: bytes, ratio: width / height),
@@ -112,6 +118,22 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  Future<Uint8List> _readDefaultPhoto() async {
+    final path = widget.defaultImage.trim();
+    final local = widget.localPhotoBytes?.call(path);
+    if (local != null) return local;
+    final uri = Uri.tryParse(widget.imageUrl(path));
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      throw StateError('Select a valid default photo first.');
+    }
+    final response = await http.get(uri).timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+      throw StateError('The default photo could not be loaded.');
+    }
+    return response.bodyBytes;
   }
 
   Future<Uint8List> _crop(
@@ -168,18 +190,21 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
             aspectRatio: ratio,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: Image.network(
-                widget.imageUrl(path),
-                fit: BoxFit.cover,
-                alignment: switch (focus) {
-                  'top' => Alignment.topCenter,
-                  'bottom' => Alignment.bottomCenter,
-                  'left' => Alignment.centerLeft,
-                  'right' => Alignment.centerRight,
-                  _ => Alignment.center,
+              child: switch (widget.localPhotoBytes?.call(path)) {
+                final Uint8List bytes => Image.memory(bytes, fit: BoxFit.cover),
+                null => Image.network(
+                  widget.imageUrl(path),
+                  fit: BoxFit.cover,
+                  alignment: switch (focus) {
+                    'top' => Alignment.topCenter,
+                    'bottom' => Alignment.bottomCenter,
+                    'left' => Alignment.centerLeft,
+                    'right' => Alignment.centerRight,
+                    _ => Alignment.center,
                 },
                 errorBuilder: (_, _, _) => const Center(child: Text('Preview unavailable')),
               ),
+              },
             ),
           ),
       ],
@@ -225,14 +250,21 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
               runSpacing: 6,
               children: [
                 FilledButton.icon(
-                  onPressed: busy ? null : () => choose(upload: true),
+                  onPressed: busy ? null : () => choose(_CoverSource.upload),
                   icon: const Icon(Icons.crop),
                   label: const Text('Upload and crop'),
                 ),
                 OutlinedButton.icon(
-                  onPressed: busy ? null : () => choose(upload: false),
+                  onPressed: busy ? null : () => choose(_CoverSource.library),
                   icon: const Icon(Icons.photo_library_outlined),
                   label: const Text('Select from library'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: busy || widget.defaultImage.trim().isEmpty
+                      ? null
+                      : () => choose(_CoverSource.defaultPhoto),
+                  icon: const Icon(Icons.crop_original_outlined),
+                  label: const Text('Crop default photo'),
                 ),
                 if (deviceImage != null)
                   TextButton(
