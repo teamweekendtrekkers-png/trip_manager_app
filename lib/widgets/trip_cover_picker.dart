@@ -87,7 +87,7 @@ class TripCoverPicker extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Recommended default: 4:3 · 1200 × 900 px. The gallery and device covers are set separately.',
+            'Choose a photo for the trip page. Adding gallery photos does not select a cover automatically.',
           ),
           const SizedBox(height: 12),
           if (missing)
@@ -110,10 +110,13 @@ class TripCoverPicker extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              FilledButton.tonalIcon(
-                onPressed: onUpload,
-                icon: const Icon(Icons.add_photo_alternate_outlined),
-                label: const Text('Upload photo'),
+              Tooltip(
+                message: 'Recommended cover: 4:3 · 1200 × 900 px',
+                child: FilledButton.tonalIcon(
+                  onPressed: onUpload,
+                  icon: const Icon(Icons.add_photo_alternate_outlined),
+                  label: const Text('Upload photo'),
+                ),
               ),
               OutlinedButton.icon(
                 onPressed: onLibrary,

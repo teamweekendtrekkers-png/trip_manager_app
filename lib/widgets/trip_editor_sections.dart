@@ -106,24 +106,46 @@ class TripEditorSectionPicker extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(16) <= 20) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final section in TripEditorSection.values)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Tooltip(
-                    message: section.hint,
-                    child: ChoiceChip(
-                      label: Text(section.label),
-                      selected: section == value,
-                      onSelected: (_) => onChanged(section),
-                    ),
-                  ),
+        child: Row(
+          children: [
+            IconButton(
+              key: const Key('editor-previous-section'),
+              tooltip: 'Previous section',
+              onPressed: value.index <= 1
+                  ? null
+                  : () => onChanged(TripEditorSection.values[value.index - 1]),
+              icon: const Icon(Icons.chevron_left),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final section in TripEditorSection.values)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Tooltip(
+                          message: section.hint,
+                          child: ChoiceChip(
+                            label: Text(section.label),
+                            selected: section == value,
+                            onSelected: (_) => onChanged(section),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-            ],
-          ),
+              ),
+            ),
+            IconButton(
+              key: const Key('editor-next-section'),
+              tooltip: 'Next section',
+              onPressed: value.index == TripEditorSection.values.length - 1
+                  ? null
+                  : () => onChanged(TripEditorSection.values[value.index + 1]),
+              icon: const Icon(Icons.chevron_right),
+            ),
+          ],
         ),
       );
     }

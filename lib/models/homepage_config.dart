@@ -330,8 +330,17 @@ class HomepageConfig {
         !value.split('/').any((part) => part == '..' || part == '.');
   }
 
-  Map<String, dynamic> toJson() =>
-      Map<String, dynamic>.from(jsonDecode(jsonEncode(_data)) as Map);
+  Map<String, dynamic> toJson() {
+    final data = Map<String, dynamic>.from(jsonDecode(jsonEncode(_data)) as Map);
+    final hero = data['hero'] as Map;
+    bool emptySlots(Object? slots) =>
+        slots is! Map || slots.values.every((value) => value == '');
+    if (emptySlots(hero['deviceImages'])) hero.remove('deviceImages');
+    final collage = hero['collage'] as Map;
+    collage.removeWhere((_, slots) => emptySlots(slots));
+    if (collage.isEmpty) hero.remove('collage');
+    return data;
+  }
   String encode() {
     final data = toJson();
     final stories = data['storyHighlights'];
@@ -341,10 +350,6 @@ class HomepageConfig {
     if (data['sections']['reviews']['source'] == 'manual') {
       (data['sections']['reviews'] as Map).remove('source');
     }
-    final hero = data['hero'] as Map;
-    bool emptySlots(dynamic slots) => (slots as Map).values.every((value) => value == '');
-    if (emptySlots(hero['deviceImages'])) hero.remove('deviceImages');
-    if ((hero['collage'] as Map).values.every(emptySlots)) hero.remove('collage');
     // Keep the default document compatible with older manager installations.
     if (data['presentation']['animationsEnabled'] == true) {
       (data['presentation'] as Map).remove('animationsEnabled');

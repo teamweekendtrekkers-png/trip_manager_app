@@ -126,7 +126,7 @@ class _TripCardSettingsEditorState extends State<TripCardSettingsEditor> {
             _text(
               'cardImage',
               'Card cover path or HTTPS URL',
-              'Recommended: 16:9 · 1280 × 720 px. Leave blank to use the display image.',
+              'Optional. Leave blank to use the display image.',
             ),
             if (widget.onChooseCover != null)
               TextButton.icon(
@@ -135,12 +135,15 @@ class _TripCardSettingsEditorState extends State<TripCardSettingsEditor> {
                 label: const Text('Choose from photo library'),
               ),
             if (widget.onUploadCover != null)
-              OutlinedButton.icon(
-                key: const Key('trip-card-upload'),
-                onPressed: _uploading ? null : _upload,
-                icon: const Icon(Icons.add_photo_alternate),
-                label: Text(
-                  _uploading ? 'Uploading cover…' : 'Upload card cover',
+              Tooltip(
+                message: 'Recommended card cover: 16:9 · 1280 × 720 px',
+                child: OutlinedButton.icon(
+                  key: const Key('trip-card-upload'),
+                  onPressed: _uploading ? null : _upload,
+                  icon: const Icon(Icons.add_photo_alternate),
+                  label: Text(
+                    _uploading ? 'Uploading cover…' : 'Upload card cover',
+                  ),
                 ),
               ),
             if (_uploadError != null)

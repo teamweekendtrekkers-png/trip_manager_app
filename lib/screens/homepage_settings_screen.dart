@@ -494,7 +494,34 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
     imageUrl: (path) => path.startsWith('https://')
         ? path
         : 'https://raw.githubusercontent.com/${_target.repositoryOwner}/${_target.repositoryName}/${_target.branch}/$path',
-    onChanged: (field, path) => setState(() => images[field] = path ?? ''),
+    onChanged: (field, path) => setState(() {
+      final edited = {...images};
+      if (path == null) {
+        edited.remove(field);
+      } else {
+        edited[field] = path;
+      }
+      if (!collage) {
+        if (edited.isEmpty) {
+          _hero.remove('deviceImages');
+        } else {
+          _hero['deviceImages'] = edited;
+        }
+      } else {
+        final tiles = Map<String, dynamic>.from(_hero['collage'] as Map? ?? {});
+        final tile = placement.split('-').last;
+        if (edited.isEmpty) {
+          tiles.remove(tile);
+        } else {
+          tiles[tile] = edited;
+        }
+        if (tiles.isEmpty) {
+          _hero.remove('collage');
+        } else {
+          _hero['collage'] = tiles;
+        }
+      }
+    }),
   );
 
   Future<void> _upload({
@@ -1261,7 +1288,7 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                       _homepageDeviceCover(
                         label: 'Hero photos by device',
                         placement: 'homepage-hero',
-                        images: _hero['deviceImages'] as Map<String, dynamic>,
+                        images: _hero['deviceImages'] as Map<String, dynamic>? ?? {},
                         fallback: _hero['backgroundImage'] as String,
                       ),
                       ExpansionTile(
@@ -1276,7 +1303,7 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                             _homepageDeviceCover(
                               label: label,
                               placement: 'homepage-collage-$tile',
-                              images: (_hero['collage'] as Map)[tile] as Map<String, dynamic>,
+                              images: (_hero['collage'] as Map?)?[tile] as Map<String, dynamic>? ?? {},
                               fallback: fallback,
                               collage: true,
                             ),
