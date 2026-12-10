@@ -10,6 +10,22 @@ class HomepageConfig {
   HomepageConfig._(this._data);
   final Map<String, dynamic> _data;
 
+  static const emptyDeviceImages = <String, String>{
+    'coverSmallPhone': '',
+    'coverLargePhone': '',
+    'coverTablet': '',
+    'coverDesktop': '',
+  };
+
+  static bool validDeviceImages(Object? value) =>
+      value is Map &&
+      value.entries.every((entry) =>
+          emptyDeviceImages.containsKey(entry.key) &&
+          (entry.value == '' ||
+              (entry.value is String &&
+                  (entry.value as String).startsWith('images/') &&
+                  safeImage(entry.value as String))));
+
   static const defaults = <String, dynamic>{
     'version': 1,
     'storyHighlights': {'enabled': false, 'items': <Object>[]},
@@ -58,6 +74,12 @@ class HomepageConfig {
     },
     'hero': {
       'backgroundImage': 'images/wix/hero1.jpg',
+      'deviceImages': emptyDeviceImages,
+      'collage': {
+        'lead': emptyDeviceImages,
+        'left': emptyDeviceImages,
+        'right': emptyDeviceImages,
+      },
       'title': 'Explore. Travel. Experience.',
       'tagline': '🧗 Trips | Tours | Unique Experiences 🏕️',
       'description': 'A travel community for travellers, by travellers',
@@ -153,6 +175,7 @@ class HomepageConfig {
     if (stories['enabled'] is! bool || storyItems is! List || storyItems.length > 12 ||
         storyItems.any((item) => item is! Map ||
           item['name'] is! String || item['image'] is! String || item['url'] is! String ||
+          (item.containsKey('deviceImages') && !validDeviceImages(item['deviceImages'])) ||
           !isValidStory(item['name'] as String, item['image'] as String, item['url'] as String))) {
       throw const FormatException(
         'Each story needs a name, a cover image and an Instagram Highlight link.',
@@ -212,7 +235,8 @@ class HomepageConfig {
     final hero = data['hero'] as Map<String, dynamic>;
     final batches = data['upcomingBatches'] as Map<String, dynamic>;
     for (final entry in {
-      ...hero,
+      for (final key in ['backgroundImage', 'title', 'tagline', 'description'])
+        key: hero[key],
       'batch title': batches['title'],
       'batch subtitle': batches['subtitle'],
     }.entries) {
@@ -223,6 +247,10 @@ class HomepageConfig {
           '${entry.key} must be non-empty text (up to 2000 characters).',
         );
       }
+    }
+    if (!validDeviceImages(hero['deviceImages']) ||
+        (hero['collage'] as Map).values.any((images) => !validDeviceImages(images))) {
+      throw const FormatException('Choose valid homepage device photos.');
     }
     if (!safeImage(hero['backgroundImage'] as String)) {
       throw const FormatException(
@@ -313,6 +341,10 @@ class HomepageConfig {
     if (data['sections']['reviews']['source'] == 'manual') {
       (data['sections']['reviews'] as Map).remove('source');
     }
+    final hero = data['hero'] as Map;
+    bool emptySlots(dynamic slots) => (slots as Map).values.every((value) => value == '');
+    if (emptySlots(hero['deviceImages'])) hero.remove('deviceImages');
+    if ((hero['collage'] as Map).values.every(emptySlots)) hero.remove('collage');
     // Keep the default document compatible with older manager installations.
     if (data['presentation']['animationsEnabled'] == true) {
       (data['presentation'] as Map).remove('animationsEnabled');

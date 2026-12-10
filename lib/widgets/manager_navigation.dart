@@ -313,7 +313,7 @@ class ManagerNavigationDrawer extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Website administration',
+                      'Trips, bookings and website',
                       style: TextStyle(fontSize: 12),
                     ),
                   ],
@@ -322,7 +322,6 @@ class ManagerNavigationDrawer extends StatelessWidget {
             ],
           ),
         ),
-        const AppVersionCard(compact: true),
         const Divider(indent: 20, endIndent: 20),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -367,6 +366,7 @@ class ManagerNavigationDrawer extends StatelessWidget {
               ),
             ),
         ],
+        const AppVersionCard(compact: true),
       ],
     );
   }

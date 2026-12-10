@@ -19,9 +19,15 @@ class DeviceCoverEditor extends StatefulWidget {
     required this.defaultImage,
     required this.imageUrl,
     required this.onChanged,
+    this.placement,
+    this.slots = TripCardSettings.deviceCovers,
+    this.singlePreviewLabel,
   });
 
   final Map<String, dynamic> trip;
+  final String? placement;
+  final Map<String, (String, String, int, int)> slots;
+  final String? singlePreviewLabel;
   final String defaultImage;
   final String Function(String) imageUrl;
   final void Function(String, String?) onChanged;
@@ -31,12 +37,12 @@ class DeviceCoverEditor extends StatefulWidget {
 }
 
 class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
-  String field = TripCardSettings.deviceCovers.keys.first;
+  late String field = widget.slots.keys.first;
   bool busy = false;
 
   Future<void> choose({required bool upload}) async {
     final selected = field;
-    final (_, folder, width, height) = TripCardSettings.deviceCovers[selected]!;
+    final (_, folder, width, height) = widget.slots[selected]!;
     final settings = context.read<SettingsProvider>().settings.copyWith();
     setState(() => busy = true);
     try {
@@ -58,7 +64,7 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
         return;
       }
 
-      final tripId = widget.trip['id']?.toString() ?? '';
+      final tripId = widget.placement ?? widget.trip['id']?.toString() ?? '';
       if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(tripId)) {
         throw StateError('Save the trip before uploading a device cover.');
       }
@@ -182,7 +188,8 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final (_, _, width, height) = TripCardSettings.deviceCovers[field]!;
+    final (_, _, width, height) = widget.slots[field]!;
+    final divisor = width.gcd(height);
     final value = widget.trip[field];
     final deviceImage = value is String && value.isNotEmpty ? value : null;
     final gallery = (widget.trip['galleryImages'] as List? ?? []).whereType<String>();
@@ -194,13 +201,13 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Device covers', style: Theme.of(context).textTheme.titleLarge),
+            Text(widget.singlePreviewLabel ?? 'Device covers', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 6,
               children: [
-                for (final entry in TripCardSettings.deviceCovers.entries)
+                for (final entry in widget.slots.entries)
                   ChoiceChip(
                     label: Text(entry.value.$1),
                     selected: field == entry.key,
@@ -210,7 +217,7 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
               ],
             ),
             const SizedBox(height: 8),
-            Text('Recommended crop: $width × $height px'),
+            Text('Recommended: ${width ~/ divisor}:${height ~/ divisor} · $width × $height px'),
             Text(deviceImage == null ? 'Using default covers' : 'Custom cover selected'),
             const SizedBox(height: 8),
             Wrap(
@@ -240,6 +247,14 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
               spacing: 12,
               runSpacing: 12,
               children: [
+                if (widget.singlePreviewLabel != null)
+                  preview(
+                    'Preview',
+                    deviceImage ?? widget.defaultImage,
+                    width / height,
+                    null,
+                  )
+                else ...[
                 preview(
                   'Trip card',
                   deviceImage ?? (card.isEmpty ? widget.defaultImage : card),
@@ -252,6 +267,7 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
                   width / height,
                   deviceImage == null ? widget.trip['imageFocalPoint'] : null,
                 ),
+                ],
               ],
             ),
           ],

@@ -14,6 +14,7 @@ import 'dart:io';
 import 'dart:math';
 import '../widgets/footer_settings_editor.dart';
 import 'package:flutter/material.dart';
+import '../widgets/device_cover_editor.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../models/app_settings.dart';
@@ -108,7 +109,7 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
       'Trip display order and sorting': 'Trip order',
       'Calendar holidays and special dates': 'Calendar',
       'Instagram story highlights and covers': 'Story highlights',
-      'Desktop cover': 'Hero|hero.backgroundImage',
+      'Hero and traveller collage photos': 'Hero|hero.backgroundImage',
       'Headline': 'Hero|hero.title',
       'Tagline': 'Hero|hero.tagline',
       'Description': 'Hero|hero.description',
@@ -469,6 +470,32 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
     await DraftStore.write(localScope, 'story-cover:$path', {'image': image});
     return path;
   }
+
+  Widget _homepageDeviceCover({
+    required String label,
+    required String placement,
+    required Map<String, dynamic> images,
+    required String fallback,
+    bool collage = false,
+  }) => DeviceCoverEditor(
+    key: ValueKey(placement),
+    trip: images,
+    placement: placement,
+    defaultImage: fallback,
+    singlePreviewLabel: label,
+    slots: {
+      if (!collage) ...{
+        'coverSmallPhone': ('Small phone', 'small-phone', 800, 500),
+        'coverLargePhone': ('Large phone', 'large-phone', 1120, 700),
+      },
+      'coverTablet': ('Tablet', 'tablet', 1440, 810),
+      'coverDesktop': ('Desktop', 'desktop', 1600, 900),
+    },
+    imageUrl: (path) => path.startsWith('https://')
+        ? path
+        : 'https://raw.githubusercontent.com/${_target.repositoryOwner}/${_target.repositoryName}/${_target.branch}/$path',
+    onChanged: (field, path) => setState(() => images[field] = path ?? ''),
+  );
 
   Future<void> _upload({
     String group = 'hero',
@@ -1178,6 +1205,9 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                                     const Icon(Icons.broken_image_outlined),
                               );
                         },
+                        photoUrl: (path) => path.startsWith('https://')
+                            ? path
+                            : 'https://raw.githubusercontent.com/${_target.repositoryOwner}/${_target.repositoryName}/${_target.branch}/$path',
                         value:
                             _draft!['storyHighlights'] as Map<String, dynamic>,
                         onChanged: (value) =>
@@ -1202,8 +1232,9 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                         key: const Key('homepage-upload'),
                         onPressed: _upload,
                         icon: const Icon(Icons.add_photo_alternate),
-                        label: const Text('Upload desktop cover · 16:7'),
+                        label: const Text('Upload default hero photo'),
                       ),
+                      const Text('Default hero photo: 16:7 · 1600 × 700 px'),
                       const SizedBox(height: 12),
                       TextButton.icon(
                         onPressed: () async {
@@ -1225,6 +1256,31 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                         },
                         icon: const Icon(Icons.photo_library),
                         label: const Text('Choose from photo library'),
+                      ),
+                      const SizedBox(height: 12),
+                      _homepageDeviceCover(
+                        label: 'Hero photos by device',
+                        placement: 'homepage-hero',
+                        images: _hero['deviceImages'] as Map<String, dynamic>,
+                        fallback: _hero['backgroundImage'] as String,
+                      ),
+                      ExpansionTile(
+                        title: const Text('Traveller collage photos'),
+                        subtitle: const Text('Tablet and desktop'),
+                        children: [
+                          for (final (tile, label, fallback) in [
+                            ('lead', 'Main photo', _hero['backgroundImage'] as String),
+                            ('left', 'Left photo', 'images/gallery/kannur-theyyam/img_1792608243209.png'),
+                            ('right', 'Right photo', 'images/gallery/kannur-theyyam/img_1792608217401.png'),
+                          ])
+                            _homepageDeviceCover(
+                              label: label,
+                              placement: 'homepage-collage-$tile',
+                              images: (_hero['collage'] as Map)[tile] as Map<String, dynamic>,
+                              fallback: fallback,
+                              collage: true,
+                            ),
+                        ],
                       ),
                       _text('hero', 'title', 'Headline', lines: 3),
                       _text('hero', 'tagline', 'Tagline', lines: 3),

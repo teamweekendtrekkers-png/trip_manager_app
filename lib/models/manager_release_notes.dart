@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.69.0+91': [
+    'Crop device-specific homepage hero photos, story covers and traveller collage photos.',
+    'Find your tasks sooner in the phone menu and see clearer editing section descriptions.',
+  ],
   '1.68.0+90': [
     'Crop, upload and preview individual covers for small phones, large phones, tablets and desktops.',
     'Browse device cover sections in the photo library.',

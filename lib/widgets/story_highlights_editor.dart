@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/homepage_config.dart';
+import 'device_cover_editor.dart';
 
 class StoryHighlightsEditor extends StatelessWidget {
   const StoryHighlightsEditor({
@@ -10,6 +11,7 @@ class StoryHighlightsEditor extends StatelessWidget {
     required this.uploadPhoto,
     required this.choosePhoto,
     required this.previewPhoto,
+    this.photoUrl,
   });
 
   final Map<String, dynamic> value;
@@ -18,6 +20,7 @@ class StoryHighlightsEditor extends StatelessWidget {
   final Future<String?> Function() uploadPhoto;
   final Future<String?> Function(BuildContext) choosePhoto;
   final Widget Function(String) previewPhoto;
+  final String Function(String)? photoUrl;
 
   Future<void> _edit(
     BuildContext context,
@@ -29,6 +32,7 @@ class StoryHighlightsEditor extends StatelessWidget {
     var name = item['name'] as String? ?? '';
     var image = item['image'] as String? ?? '';
     var url = item['url'] as String? ?? '';
+    final covers = Map<String, dynamic>.from(item['deviceImages'] as Map? ?? {});
     var busy = false;
     String? error;
     final result = await showDialog<Map<String, dynamic>>(
@@ -83,7 +87,7 @@ class StoryHighlightsEditor extends StatelessWidget {
                         OutlinedButton.icon(
                           onPressed: busy ? null : () => pick(uploadPhoto),
                           icon: const Icon(Icons.upload),
-                          label: const Text('Upload photo'),
+                          label: const Text('Upload square photo'),
                         ),
                         OutlinedButton.icon(
                           onPressed: busy
@@ -94,6 +98,33 @@ class StoryHighlightsEditor extends StatelessWidget {
                         ),
                       ],
                     ),
+                    const Text('Default story cover: 1:1 · 384 × 384 px'),
+                    if (photoUrl != null)
+                      ExpansionTile(
+                        title: const Text('Device-specific story covers'),
+                        children: [
+                          DeviceCoverEditor(
+                            trip: covers,
+                            placement: 'homepage-story',
+                            defaultImage: image,
+                            singlePreviewLabel: 'Story cover',
+                            imageUrl: photoUrl!,
+                            slots: const {
+                              'coverSmallPhone': ('Small phone', 'small-phone', 256, 256),
+                              'coverLargePhone': ('Large phone', 'large-phone', 320, 320),
+                              'coverTablet': ('Tablet', 'tablet', 384, 384),
+                              'coverDesktop': ('Desktop', 'desktop', 384, 384),
+                            },
+                            onChanged: (field, path) => update(() {
+                              if (path == null) {
+                                covers.remove(field);
+                              } else {
+                                covers[field] = path;
+                              }
+                            }),
+                          ),
+                        ],
+                      ),
                     const Text(
                       'New photos go live when you publish this section.',
                     ),
@@ -149,6 +180,7 @@ class StoryHighlightsEditor extends StatelessWidget {
                             'name': name,
                             'image': image,
                             'url': url,
+                            if (covers.isNotEmpty) 'deviceImages': covers,
                           });
                         }
                       },

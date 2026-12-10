@@ -87,7 +87,7 @@ class TripCoverPicker extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Choose a photo for the trip page. Adding gallery photos does not select a cover automatically.',
+            'Recommended default: 4:3 · 1200 × 900 px. The gallery and device covers are set separately.',
           ),
           const SizedBox(height: 12),
           if (missing)

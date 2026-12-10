@@ -126,7 +126,7 @@ class _TripCardSettingsEditorState extends State<TripCardSettingsEditor> {
             _text(
               'cardImage',
               'Card cover path or HTTPS URL',
-              'Optional. Leave blank to use the display image.',
+              'Recommended: 16:9 · 1280 × 720 px. Leave blank to use the display image.',
             ),
             if (widget.onChooseCover != null)
               TextButton.icon(

@@ -19,7 +19,7 @@ extension TripEditorSectionLabel on TripEditorSection {
     TripEditorSection.dates => 'Departure dates, availability and prices.',
     TripEditorSection.pickup =>
       'Boarding locations, meeting times and map links.',
-    TripEditorSection.photos => 'Cover image and the trip photo gallery.',
+    TripEditorSection.photos => 'Default image, device crops, gallery order and video.',
     TripEditorSection.itinerary =>
       'Day-by-day plans, activities and trip highlights.',
     TripEditorSection.guidance =>
@@ -102,6 +102,31 @@ class TripEditorSectionPicker extends StatelessWidget {
   final ValueChanged<TripEditorSection> onChanged;
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width >= 1200 &&
+        MediaQuery.textScalerOf(context).scale(16) <= 20) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final section in TripEditorSection.values)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Tooltip(
+                    message: section.hint,
+                    child: ChoiceChip(
+                      label: Text(section.label),
+                      selected: section == value,
+                      onSelected: (_) => onChanged(section),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
     final guided = value != TripEditorSection.all;
     final steps = TripEditorSection.values.length - 1;
     return Padding(
