@@ -26,6 +26,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   Map<String, dynamic>? report;
   int days = 30;
   bool hourlySubmissions = false;
+  bool comparePreviousStep = false;
   bool bookableOnly = false;
   int? hourlyWeekday;
   _ReportView view = _ReportView.overview;
@@ -992,43 +993,60 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         const Text(
                           'Ordered funnel: the same session and trip must reach each step in sequence within this period. One session can explore multiple trips. Direct checkout links are counted separately.',
                         ),
-                        const SizedBox(height: 12),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Compare with the previous step'),
+                          subtitle: Text(
+                            comparePreviousStep
+                                ? 'Percentage of the previous step'
+                                : 'Percentage of all trip journeys',
+                          ),
+                          value: comparePreviousStep,
+                          onChanged: (value) =>
+                              setState(() => comparePreviousStep = value),
+                        ),
                         for (var i = 0; i < funnel.length; i++)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
+                          Builder(builder: (context) {
+                            final count = number(funnel[i]['count']);
+                            final baseline = comparePreviousStep && i > 0
+                                ? number(funnel[i - 1]['count'])
+                                : first;
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${i + 1}. ${funnel[i]['label']}',
+                                        ),
+                                      ),
+                                      Text(
+                                        '$count · ${percent(count, baseline)}',
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  LinearProgressIndicator(
+                                    value: (baseline == 0 ? 0.0 : count / baseline)
+                                        .clamp(0.0, 1.0)
+                                        .toDouble(),
+                                    minHeight: 10,
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                  if (i < funnel.length - 1)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 6),
                                       child: Text(
-                                        '${i + 1}. ${funnel[i]['label']}',
+                                        '${number(funnel[i]['count']) - number(funnel[i + 1]['count'])} have not reached the next step (${percent(number(funnel[i]['count']) - number(funnel[i + 1]['count']), number(funnel[i]['count']))})',
                                       ),
                                     ),
-                                    Text(
-                                      '${number(funnel[i]['count'])} · ${percent(number(funnel[i]['count']), first)}',
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                LinearProgressIndicator(
-                                  value: (number(funnel[i]['count']) / first)
-                                      .clamp(0.0, 1.0)
-                                      .toDouble(),
-                                  minHeight: 10,
-                                  borderRadius: BorderRadius.circular(5),
-                                ),
-                                if (i < funnel.length - 1)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 6),
-                                    child: Text(
-                                      '${number(funnel[i]['count']) - number(funnel[i + 1]['count'])} have not reached the next step (${percent(number(funnel[i]['count']) - number(funnel[i + 1]['count']), number(funnel[i]['count']))})',
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
+                                ],
+                              ),
+                            );
+                          }),
                         const Text(
                           'Recent sessions may still be in progress. Leaving this funnel does not prove why someone stopped.',
                         ),

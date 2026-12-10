@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.64.0+86': [
+    'Compare each booking step with the previous step or with all trip journeys.',
+  ],
   '1.63.0+85': [
     'Customer Journey report filters use a responsive layout for phone and desktop.',
   ],
