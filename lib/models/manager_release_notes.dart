@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.63.0+85': [
+    'Customer Journey report filters use a responsive layout for phone and desktop.',
+  ],
   '1.62.0+84': [
     'Compare matched weekdays before and after a website release in Customer Journey.',
   ],

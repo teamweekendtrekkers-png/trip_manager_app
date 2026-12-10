@@ -799,98 +799,108 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 185,
-                      child: DropdownButtonFormField<int>(
-                        key: ValueKey('period-$days-${custom != null}'),
-                        isExpanded: true,
-                        initialValue: custom == null ? days : null,
-                        hint: const Text('Custom range'),
-                        decoration: const InputDecoration(labelText: 'Period'),
-                        items: [
-                          for (final n in [7, 30, 90])
-                            DropdownMenuItem(
-                              value: n,
-                              child: Text('Last $n days'),
-                            ),
-                        ],
-                        onChanged: busy
-                            ? null
-                            : (v) {
-                                setState(() {
-                                  days = v!;
-                                  custom = null;
-                                });
-                                load();
-                              },
-                      ),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: busy ? null : chooseRange,
-                      icon: const Icon(Icons.date_range),
-                      label: Text(
-                        custom == null
-                            ? 'Custom dates'
-                            : '${date(custom!.start)} – ${date(custom!.end)}',
-                      ),
-                    ),
-                    SizedBox(
-                      width: 250,
-                      child: DropdownButtonFormField<String>(
-                        key: ValueKey('trip-$trip-${options.length}'),
-                        initialValue: trip,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Trip'),
-                        items: [
-                          const DropdownMenuItem(
-                            value: '',
-                            child: Text('All trips'),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final width = constraints.maxWidth;
+                    final columns = width >= 820 ? 4 : width >= 340 ? 2 : 1;
+                    final controlWidth = (width - (columns - 1) * 12) / columns;
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: controlWidth,
+                          child: DropdownButtonFormField<int>(
+                            key: ValueKey('period-$days-${custom != null}'),
+                            isExpanded: true,
+                            initialValue: custom == null ? days : null,
+                            hint: const Text('Custom range'),
+                            decoration: const InputDecoration(labelText: 'Period'),
+                            items: [
+                              for (final n in [7, 30, 90])
+                                DropdownMenuItem(
+                                  value: n,
+                                  child: Text('Last $n days'),
+                                ),
+                            ],
+                            onChanged: busy
+                                ? null
+                                : (v) {
+                                    setState(() {
+                                      days = v!;
+                                      custom = null;
+                                    });
+                                    load();
+                                  },
                           ),
-                          for (final id in options)
-                            DropdownMenuItem(
-                              value: id,
-                              child: Text(
-                                id.replaceAll('-', ' '),
-                                overflow: TextOverflow.ellipsis,
+                        ),
+                        SizedBox(
+                          width: controlWidth,
+                          child: OutlinedButton.icon(
+                            onPressed: busy ? null : chooseRange,
+                            icon: const Icon(Icons.date_range),
+                            label: Text(
+                              custom == null
+                                  ? 'Custom dates'
+                                  : '${date(custom!.start)} – ${date(custom!.end)}',
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: controlWidth,
+                          child: DropdownButtonFormField<String>(
+                            key: ValueKey('trip-$trip-${options.length}'),
+                            initialValue: trip,
+                            isExpanded: true,
+                            decoration: const InputDecoration(labelText: 'Trip'),
+                            items: [
+                              const DropdownMenuItem(
+                                value: '',
+                                child: Text('All trips'),
                               ),
-                            ),
-                        ],
-                        onChanged: busy
-                            ? null
-                            : (v) {
-                                setState(() => trip = v!);
-                                load();
-                              },
-                      ),
-                    ),
-                    SizedBox(
-                      width: 185,
-                      child: DropdownButtonFormField<String>(
-                        key: ValueKey('device-$device'),
-                        isExpanded: true,
-                        initialValue: device,
-                        decoration: const InputDecoration(labelText: 'Device'),
-                        items: [
-                          for (final v in ['', 'mobile', 'tablet', 'desktop'])
-                            DropdownMenuItem(
-                              value: v,
-                              child: Text(v.isEmpty ? 'All devices' : v),
-                            ),
-                        ],
-                        onChanged: busy
-                            ? null
-                            : (v) {
-                                setState(() => device = v!);
-                                load();
-                              },
-                      ),
-                    ),
-                  ],
+                              for (final id in options)
+                                DropdownMenuItem(
+                                  value: id,
+                                  child: Text(
+                                    id.replaceAll('-', ' '),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                            onChanged: busy
+                                ? null
+                                : (v) {
+                                    setState(() => trip = v!);
+                                    load();
+                                  },
+                          ),
+                        ),
+                        SizedBox(
+                          width: controlWidth,
+                          child: DropdownButtonFormField<String>(
+                            key: ValueKey('device-$device'),
+                            isExpanded: true,
+                            initialValue: device,
+                            decoration: const InputDecoration(labelText: 'Device'),
+                            items: [
+                              for (final v in ['', 'mobile', 'tablet', 'desktop'])
+                                DropdownMenuItem(
+                                  value: v,
+                                  child: Text(v.isEmpty ? 'All devices' : v),
+                                ),
+                            ],
+                            onChanged: busy
+                                ? null
+                                : (v) {
+                                    setState(() => device = v!);
+                                    load();
+                                  },
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -920,7 +930,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     ),
                   ),
                 if (report != null) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
+                  Text('Reports', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 6),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
