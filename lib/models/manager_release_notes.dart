@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.71.0+93': [
+    'Open departures, traveller check-in and Customer Journey directly from More on phones.',
+    'Press Ctrl+K on desktop to find a tool, including homepage hero and traveller collage editing.',
+  ],
   '1.70.0+92': [
     'Crop the existing default photo for any device slot without uploading the original again.',
   ],

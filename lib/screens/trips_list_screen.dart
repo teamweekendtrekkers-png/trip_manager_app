@@ -429,6 +429,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: SingleChildScrollView(
           child: Column(
@@ -479,25 +480,22 @@ class _TripsListScreenState extends State<TripsListScreen> {
                   ),
                 ),
               ),
-              ListTile(
-                leading: const Icon(Icons.system_update_outlined),
-                title: const Text('App updates'),
-                subtitle: const Text(
-                  'Check for a new Android or Windows build',
+              const SizedBox(height: 8),
+              for (final (destination, title) in const [
+                (ManagerDestination.departureManagement, 'Manage a departure'),
+                (ManagerDestination.checkIn, 'Open traveller check-in'),
+                (ManagerDestination.analytics, 'View customer journey'),
+              ])
+                ListTile(
+                  leading: Icon(destination.icon),
+                  title: Text(title),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _openDestination(destination);
+                  },
                 ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  showManagerUpdates(context);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.exit_to_app),
-                title: const Text('Close app'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  confirmManagerClose(context);
-                },
-              ),
+              const Divider(indent: 16, endIndent: 16),
               for (final group in managerNavigationGroups.entries)
                 Card(
                   margin: const EdgeInsets.symmetric(
@@ -528,6 +526,25 @@ class _TripsListScreenState extends State<TripsListScreen> {
                     ],
                   ),
                 ),
+              ListTile(
+                leading: const Icon(Icons.system_update_outlined),
+                title: const Text('App updates'),
+                subtitle: const Text(
+                  'Check for a new Android or Windows build',
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  showManagerUpdates(context);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.exit_to_app),
+                title: const Text('Close app'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  confirmManagerClose(context);
+                },
+              ),
             ],
           ),
         ),
@@ -849,6 +866,14 @@ class _TripsListScreenState extends State<TripsListScreen> {
           if (_workspace == ManagerDestination.trips)
             const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
                 _searchFocusNode.requestFocus(),
+          if (isDesktop)
+            const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
+              ManagerToolFinder.open(
+                context,
+                onSelected: _openDestination,
+                onTaskSelected: _openDestination,
+              );
+            },
           const SingleActivator(LogicalKeyboardKey.keyN, control: true):
               _addNewTrip,
           const SingleActivator(LogicalKeyboardKey.keyS, control: true): () {

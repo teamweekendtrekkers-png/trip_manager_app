@@ -28,7 +28,7 @@ void main() {
     await tester.tap(find.text('Website editing'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Website content → Hero → Story highlights'),
+      find.text('Website content → Story highlights'),
       findsOneWidget,
     );
     await tester.tap(find.text('Edit Instagram highlights'));

@@ -457,24 +457,33 @@ class ManagerToolFinder extends StatelessWidget {
   });
   final ManagerGuideSelection? onTaskSelected;
   final ValueChanged<ManagerDestination> onSelected;
+  static Future<void> open(
+    BuildContext context, {
+    required ValueChanged<ManagerDestination> onSelected,
+    ManagerGuideSelection? onTaskSelected,
+  }) async {
+    final match = await showDialog<_ToolMatch>(
+      context: context,
+      builder: (_) => _ToolFinderDialog(includeTasks: onTaskSelected != null),
+    );
+    if (!context.mounted || match == null) return;
+    if (onTaskSelected != null) {
+      onTaskSelected(match.target, section: match.section);
+    } else {
+      onSelected(match.target);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => OutlinedButton.icon(
     key: const Key('find-manager-tool'),
     icon: const Icon(Icons.search),
     label: const Text('Find a tool'),
-    onPressed: () async {
-      final destination = await showDialog<_ToolMatch>(
-        context: context,
-        builder: (_) => _ToolFinderDialog(includeTasks: onTaskSelected != null),
-      );
-      if (!context.mounted || destination == null) return;
-      final taskSelected = onTaskSelected;
-      if (taskSelected != null) {
-        taskSelected(destination.target, section: destination.section);
-      } else {
-        onSelected(destination.target);
-      }
-    },
+    onPressed: () => open(
+      context,
+      onSelected: onSelected,
+      onTaskSelected: onTaskSelected,
+    ),
   );
 }
 
@@ -659,9 +668,15 @@ class ManagerGuideButton extends StatelessWidget {
         'Website editing': [
           (
             'Edit Instagram highlights',
-            'Website content → Hero → Story highlights',
+            'Website content → Story highlights',
             ManagerDestination.homepage,
             'Story highlights',
+          ),
+          (
+            'Crop homepage hero or traveller collage photos',
+            'Website content → Hero → Device photos',
+            ManagerDestination.homepage,
+            'Hero',
           ),
           (
             'Reorder website or calendar trips',
