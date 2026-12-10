@@ -74,12 +74,6 @@ class HomepageConfig {
     },
     'hero': {
       'backgroundImage': 'images/wix/hero1.jpg',
-      'deviceImages': emptyDeviceImages,
-      'collage': {
-        'lead': emptyDeviceImages,
-        'left': emptyDeviceImages,
-        'right': emptyDeviceImages,
-      },
       'title': 'Explore. Travel. Experience.',
       'tagline': '🧗 Trips | Tours | Unique Experiences 🏕️',
       'description': 'A travel community for travellers, by travellers',
@@ -146,9 +140,22 @@ class HomepageConfig {
       };
     }
 
+    final rawHero = decoded['hero'];
     final data = fill(
       {
         ...defaults,
+        if (rawHero is Map)
+          'hero': {
+            ...(defaults['hero'] as Map<String, dynamic>),
+            if (rawHero.containsKey('deviceImages'))
+              'deviceImages': emptyDeviceImages,
+            if (rawHero.containsKey('collage'))
+              'collage': {
+                'lead': emptyDeviceImages,
+                'left': emptyDeviceImages,
+                'right': emptyDeviceImages,
+              },
+          },
         'sections': homepageSectionDefaults(),
         'footer': FooterConfig.defaults(),
       },
@@ -248,8 +255,9 @@ class HomepageConfig {
         );
       }
     }
-    if (!validDeviceImages(hero['deviceImages']) ||
-        (hero['collage'] as Map).values.any((images) => !validDeviceImages(images))) {
+    if ((hero.containsKey('deviceImages') &&
+            !validDeviceImages(hero['deviceImages'])) ||
+        (hero['collage'] as Map?)?.values.any((images) => !validDeviceImages(images)) == true) {
       throw const FormatException('Choose valid homepage device photos.');
     }
     if (!safeImage(hero['backgroundImage'] as String)) {
@@ -336,9 +344,9 @@ class HomepageConfig {
     bool emptySlots(Object? slots) =>
         slots is! Map || slots.values.every((value) => value == '');
     if (emptySlots(hero['deviceImages'])) hero.remove('deviceImages');
-    final collage = hero['collage'] as Map;
-    collage.removeWhere((_, slots) => emptySlots(slots));
-    if (collage.isEmpty) hero.remove('collage');
+    final collage = hero['collage'] as Map?;
+    collage?.removeWhere((_, slots) => emptySlots(slots));
+    if (collage?.isEmpty == true) hero.remove('collage');
     return data;
   }
   String encode() {
