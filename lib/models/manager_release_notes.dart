@@ -1,7 +1,11 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.68.0+90': [
+    'Crop, upload and preview individual covers for small phones, large phones, tablets and desktops.',
+    'Browse device cover sections in the photo library.',
+  ],
   '1.67.0+89': [
     'Find daily tasks and workspace status in a clearer Home dashboard.',
-    'Open Customer Journey from Reports in the phone navigation.',
+    'Open Customer Journey from the Home dashboard.',
     'See key Customer Journey metrics across every report.',
   ],
   '1.66.0+88': [

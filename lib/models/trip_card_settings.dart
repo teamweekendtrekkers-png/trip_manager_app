@@ -12,9 +12,20 @@ abstract final class TripCardSettings {
     'other': 'Other experiences',
   };
 
+  static const deviceCovers = <String, (String, String, int, int)>{
+    'coverSmallPhone': ('Small phone', 'small-phone', 800, 500),
+    'coverLargePhone': ('Large phone', 'large-phone', 1120, 700),
+    'coverTablet': ('Tablet', 'tablet', 1440, 810),
+    'coverDesktop': ('Desktop', 'desktop', 1600, 1200),
+  };
+
   static const optionalFields = <String>{
     'cardTitle',
     'cardImage',
+    'coverSmallPhone',
+    'coverLargePhone',
+    'coverTablet',
+    'coverDesktop',
     'cardFocalPoint',
     'imageFocalPoint',
     'cardSummary',
@@ -54,6 +65,13 @@ abstract final class TripCardSettings {
       case 'imageFocalPoint':
         if (!['center', 'top', 'bottom', 'left', 'right'].contains(value)) {
           return 'Choose a supported photo focus.';
+        }
+      case 'coverSmallPhone':
+      case 'coverLargePhone':
+      case 'coverTablet':
+      case 'coverDesktop':
+        if (!value.startsWith('images/') || !HomepageConfig.safeImage(value)) {
+          return 'Choose an image from the website photo library.';
         }
       case 'cardImage':
         if (value.isNotEmpty && !HomepageConfig.safeImage(value)) {

@@ -41,6 +41,7 @@ class ImageUploadService {
     required String tripId,
     String? customFileName,
     bool isMainImage = false,
+    String? coverFolder,
   }) async {
     try {
       // Generate filename
@@ -51,7 +52,10 @@ class ImageUploadService {
       // Use different path for main images vs gallery images
       final String remotePath;
       final String commitMessage;
-      if (isMainImage) {
+      if (coverFolder != null) {
+        remotePath = 'images/device-covers/$coverFolder/$tripId/$fileName';
+        commitMessage = 'Upload device cover for $tripId';
+      } else if (isMainImage) {
         remotePath = 'images/trips/${tripId}_$timestamp.$extension';
         commitMessage = 'Update display image for $tripId via Trip Manager App';
       } else {

@@ -15,6 +15,7 @@ import '../widgets/draft_preview.dart';
 import 'manager_tools_screen.dart';
 import '../widgets/manager_navigation.dart';
 import 'dart:io';
+import '../widgets/device_cover_editor.dart';
 import '../widgets/trip_editor_sections.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1077,6 +1078,21 @@ class _TripEditScreenState extends State<TripEditScreen>
                             const SizedBox(height: 16),
 
                             // Gallery Images Card
+                            TripEditorPanel(
+                              section: TripEditorSection.photos,
+                            child: DeviceCoverEditor(
+                                trip: _tripData,
+                                defaultImage: _imageController.text,
+                                imageUrl: _getImageUrl,
+                                onChanged: (field, path) => setState(() {
+                                  if (path == null) {
+                                    _tripData.remove(field);
+                                  } else {
+                                    _tripData[field] = path;
+                                  }
+                                }),
+                              ),
+                            ),
                             _buildGallerySection(),
                             TripEditorPanel(
                               section: TripEditorSection.photos,

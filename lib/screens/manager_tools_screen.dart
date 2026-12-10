@@ -16,6 +16,7 @@ import '../services/trips_parser.dart';
 import '../services/trip_date_utils.dart';
 import '../services/draft_store.dart';
 import '../models/homepage_config.dart';
+import '../models/trip_card_settings.dart';
 import '../widgets/manager_navigation.dart';
 
 class ManagerToolsScreen extends StatefulWidget {
@@ -48,6 +49,7 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
   Map<String, dynamic>? homepage;
   String search = '', filter = '', error = '';
   bool busy = false;
+  String? coverFilter;
   @override
   void initState() {
     super.initState();
@@ -669,12 +671,21 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
       for (final t in p.trips) ...[
         if (t['image'] is String) t['image'] as String,
         if (t['cardImage'] is String) t['cardImage'] as String,
+        for (final field in TripCardSettings.deviceCovers.keys)
+          if (t[field] is String) t[field] as String,
         ...(t['galleryImages'] as List? ?? []).cast<String>(),
       ],
       if (homepage != null)
         (homepage!['hero'] as Map)['backgroundImage'].toString(),
     }.toList()..sort();
     final shown = all
+        .where((path) {
+          final field = coverFilter;
+          if (field == null) return true;
+          final folder = TripCardSettings.deviceCovers[field]!.$2;
+          return path.startsWith('images/device-covers/$folder/') ||
+              p.trips.any((trip) => trip[field] == path);
+        })
         .where(
           (path) =>
               ('$path ${metadata[path] ?? ''} ${p.trips.where((t) => _uses(t, path)).map((t) => t['title']).join(' ')}')
@@ -692,6 +703,27 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
         ),
         onChanged: (v) => setState(() => search = v),
       ),
+      Wrap(
+        spacing: 8,
+        children: [
+          ChoiceChip(
+            label: const Text('All photos'),
+            selected: coverFilter == null,
+            onSelected: (_) => setState(() => coverFilter = null),
+          ),
+          for (final entry in TripCardSettings.deviceCovers.entries)
+            ChoiceChip(
+              label: Text(entry.value.$1),
+              selected: coverFilter == entry.key,
+              onSelected: (_) => setState(() => coverFilter = entry.key),
+            ),
+        ],
+      ),
+      if (coverFilter case final field?)
+        Text(
+          'Suggested crop: ${TripCardSettings.deviceCovers[field]!.$3} × '
+          '${TripCardSettings.deviceCovers[field]!.$4} px',
+        ),
       if (shown.isEmpty)
         const ListTile(
           title: Text(
@@ -772,6 +804,7 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
   }
 
   bool _uses(Map trip, String photo) => [
+    for (final field in TripCardSettings.deviceCovers.keys) trip[field],
     trip['image'],
     trip['cardImage'],
     ...(trip['galleryImages'] as List? ?? []),
