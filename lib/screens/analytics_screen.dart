@@ -613,6 +613,16 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       return '$after vs $before (${change > 0 ? '+' : ''}$change)';
     }
 
+    final currentSessions = number(current['sessions']);
+    final previousSessions = number(previous['sessions']);
+    final currentSubmissions = number(current['submissions']);
+    final previousSubmissions = number(previous['submissions']);
+    final canCompareRates = currentSessions > 0 && previousSessions > 0;
+    final rateChange = canCompareRates
+        ? 100 * (currentSubmissions / currentSessions -
+            previousSubmissions / previousSessions)
+        : null;
+
     return section('Same-weekday comparison', [
       Text('Comparison dates: ${previous['start']} – ${previous['end']} · IST'),
       const Text(
@@ -620,6 +630,17 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       ),
       Text('Active sessions: ${change('sessions')}'),
       Text('Payment detail submissions: ${change('submissions')}'),
+      if (rateChange != null)
+        Text(
+          'Submissions per 100 active sessions: '
+          '${(100 * currentSubmissions / currentSessions).toStringAsFixed(1)} now, '
+          '${(100 * previousSubmissions / previousSessions).toStringAsFixed(1)} previously '
+          '(${rateChange > 0 ? '+' : ''}${rateChange.toStringAsFixed(1)})',
+        )
+      else
+        const Text(
+          'The submission rate comparison needs activity in both periods.',
+        ),
     ]);
   }
 
