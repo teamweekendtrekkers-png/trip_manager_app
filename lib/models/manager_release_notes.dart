@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.67.0+89': [
+    'Find daily tasks and workspace status in a clearer Home dashboard.',
+    'Open Customer Journey from Reports in the phone navigation.',
+    'See key Customer Journey metrics across every report.',
+  ],
   '1.66.0+88': [
     'Open the relevant departure or checkout report from the largest drop-off card.',
   ],

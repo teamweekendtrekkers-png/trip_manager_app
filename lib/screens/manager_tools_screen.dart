@@ -149,12 +149,30 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
     final attention = p.trips
         .where((trip) => tripAttention(trip).isNotEmpty)
         .toList();
+    final colors = Theme.of(context).colorScheme;
     return [
-      Text(
-        'What do you need to do?',
-        style: Theme.of(
-          context,
-        ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+      Card(
+        color: colors.primaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'What do you need to do?',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: colors.onPrimaryContainer,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Manage trips, prepare departures and review bookings.',
+                style: TextStyle(color: colors.onPrimaryContainer),
+              ),
+            ],
+          ),
+        ),
       ),
       const SizedBox(height: 12),
       Align(
@@ -318,6 +336,48 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
           ),
         ],
       ),
+      _dashboardHeading('Workspace at a glance'),
+      const SizedBox(height: 12),
+      if (recentRuns.isNotEmpty)
+        ListTile(
+          leading: Icon(
+            recentRuns.first.isFailure ? Icons.error_outline : Icons.cloud_sync,
+          ),
+          title: Text(
+            recentRuns.first.isFailure
+                ? 'Latest website deployment failed'
+                : recentRuns.first.isInProgress
+                ? 'Website deployment in progress'
+                : 'Latest website workflow: ${recentRuns.first.conclusion ?? recentRuns.first.status}',
+          ),
+          subtitle: Text(
+            'Last successful workflow: ${recentRuns.where((r) => r.isSuccess).firstOrNull?.updatedAt ?? 'Not available in recent history'}. Open Publishing status to verify the deployed commit.',
+          ),
+          onTap: () => go(ManagerDestination.deployment),
+        ),
+      ManagerCardGrid(
+        minWidth: 150,
+        maxColumns: 5,
+        children: [
+          _metric(
+            'Bookable departures',
+            upcoming.fold<int>(0, (n, b) => n + b.trips.length),
+          ),
+          _metric('Trips without bookable dates', missing.length),
+          _metric(
+            'Inactive trips',
+            p.trips.where((t) => t['isActive'] == false).length,
+          ),
+          _metric(
+            'Bookable trips',
+            p.trips
+                .where((t) => TripDateUtils.getUpcomingDateRanges(t).isNotEmpty)
+                .length,
+          ),
+          _metric('Unpublished trip changes', p.changes.length),
+        ],
+      ),
+      const SizedBox(height: 20),
       ManagerSetupChecklist(
         configured: context.read<SettingsProvider>().isConfigured,
         hasTrips: p.hasTrips,
@@ -407,47 +467,6 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
           ],
         ),
       const SizedBox(height: 16),
-      Text('At a glance', style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: 12),
-      if (recentRuns.isNotEmpty)
-        ListTile(
-          leading: Icon(
-            recentRuns.first.isFailure ? Icons.error_outline : Icons.cloud_sync,
-          ),
-          title: Text(
-            recentRuns.first.isFailure
-                ? 'Latest website deployment failed'
-                : recentRuns.first.isInProgress
-                ? 'Website deployment in progress'
-                : 'Latest website workflow: ${recentRuns.first.conclusion ?? recentRuns.first.status}',
-          ),
-          subtitle: Text(
-            'Last successful workflow: ${recentRuns.where((r) => r.isSuccess).firstOrNull?.updatedAt ?? 'Not available in recent history'}. Open Publishing status to verify the deployed commit.',
-          ),
-          onTap: () => go(ManagerDestination.deployment),
-        ),
-      ManagerCardGrid(
-        minWidth: 150,
-        maxColumns: 5,
-        children: [
-          _metric(
-            'Bookable departures',
-            upcoming.fold<int>(0, (n, b) => n + b.trips.length),
-          ),
-          _metric('Trips without bookable dates', missing.length),
-          _metric(
-            'Inactive trips',
-            p.trips.where((t) => t['isActive'] == false).length,
-          ),
-          _metric(
-            'Bookable trips',
-            p.trips
-                .where((t) => TripDateUtils.getUpcomingDateRanges(t).isNotEmpty)
-                .length,
-          ),
-          _metric('Unpublished trip changes', p.changes.length),
-        ],
-      ),
       if (p.draftError != null)
         Text(
           p.draftError!,

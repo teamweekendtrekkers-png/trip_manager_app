@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/settings_provider.dart';
+import '../widgets/manager_page_layout.dart';
 import '../services/github_service.dart';
 import '../services/trip_date_utils.dart';
 import '../services/booking_review_filter.dart';
@@ -147,7 +148,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(value, style: Theme.of(context).textTheme.headlineMedium),
+            Text(value, style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+              fontWeight: FontWeight.w700,
+            )),
             Text(label),
           ],
         ),
@@ -806,6 +810,21 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   child: const Text('Sign in to analytics'),
                 ),
               ] else ...[
+                if (report != null) ...[
+                  ManagerCardGrid(
+                    minWidth: 132,
+                    children: [
+                      metric('Website visits', '${number(report!['sessions'])}'),
+                      metric('Trip journeys', '$first'),
+                      metric('Journey → submission', percent(last, first)),
+                      metric(
+                        'Direct checkout entries',
+                        '${number(report!['direct_checkout'])}',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                ],
                 Text('Report filters', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 6),
                 Wrap(
@@ -993,22 +1012,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   ),
                   const SizedBox(height: 8),
                   if (view == _ReportView.overview) ...[
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        metric(
-                          'Website visits',
-                          '${number(report!['sessions'])}',
-                        ),
-                        metric('Trip journeys', '$first'),
-                        metric('Journey → submission', percent(last, first)),
-                        metric(
-                          'Direct checkout entries',
-                          '${number(report!['direct_checkout'])}',
-                        ),
-                      ],
-                    ),
                     if (first == 0 && !busy)
                       section('No tracked trip journeys yet', [
                         const Text(

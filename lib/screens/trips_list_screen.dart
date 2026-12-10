@@ -817,7 +817,8 @@ class _TripsListScreenState extends State<TripsListScreen> {
                   if (index == 1) _openDestination(ManagerDestination.trips);
                   if (index == 2)
                     _openDestination(ManagerDestination.bookingReview);
-                  if (index == 3) _showMoreTools();
+                  if (index == 3) _openDestination(ManagerDestination.analytics);
+                  if (index == 4) _showMoreTools();
                 },
                 destinations: const [
                   NavigationDestination(
@@ -834,6 +835,10 @@ class _TripsListScreenState extends State<TripsListScreen> {
                     icon: Icon(Icons.fact_check_outlined),
                     selectedIcon: Icon(Icons.fact_check),
                     label: 'Bookings',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.insights_outlined),
+                    label: 'Reports',
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.more_horiz),
