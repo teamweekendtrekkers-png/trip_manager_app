@@ -2251,6 +2251,12 @@ class _TripCard extends StatelessWidget {
         ? 'New dates coming soon'
         : upcomingDates.first.shortLabel;
 
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    final narrow = viewportWidth < 440;
+    final desktop = viewportWidth >= managerDesktopBreakpoint;
+    final colors = Theme.of(context).colorScheme;
+    final photoSize = narrow ? 56.0 : 80.0;
+
     return Opacity(
       opacity: 1.0,
       child: Card(
@@ -2262,15 +2268,16 @@ class _TripCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(12),
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: EdgeInsets.all(narrow ? 10 : 12),
             child: Row(
+              crossAxisAlignment: narrow ? CrossAxisAlignment.start : CrossAxisAlignment.center,
               children: [
                 // Trip image
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    width: 80,
-                    height: 80,
+                    width: photoSize,
+                    height: photoSize,
                     color: Colors.grey[200],
                     child:
                         trip['image'] != null &&
@@ -2291,7 +2298,7 @@ class _TripCard extends StatelessWidget {
                           ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: narrow ? 8 : 12),
                 // Trip info
                 Expanded(
                   child: Column(
@@ -2313,7 +2320,7 @@ class _TripCard extends StatelessWidget {
                               name,
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
-                                fontSize: 16,
+                                fontSize: narrow ? 15 : 16,
                                 color: isActive ? null : Colors.grey,
                               ),
                               maxLines: 2,
@@ -2364,7 +2371,7 @@ class _TripCard extends StatelessWidget {
                                 color: Colors.grey[600],
                                 fontSize: 14,
                               ),
-                              maxLines: 1,
+                              maxLines: narrow ? 2 : 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -2381,6 +2388,24 @@ class _TripCard extends StatelessWidget {
                               fontSize: 12,
                             ),
                           );
+                          if (desktop) {
+                            return Wrap(
+                              spacing: 16,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                price,
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.event_outlined, size: 16, color: colors.primary),
+                                    const SizedBox(width: 5),
+                                    Flexible(child: dateLabel),
+                                  ],
+                                ),
+                              ],
+                            );
+                          }
                           if (constraints.maxWidth < 300) {
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2407,13 +2432,14 @@ class _TripCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Wrap(
-                        spacing: 4,
+                        spacing: narrow ? 0 : 4,
                         runSpacing: 0,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           TextButton.icon(
                             onPressed: onTap,
                             icon: const Icon(Icons.edit_outlined, size: 18),
+                            style: narrow ? TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)) : null,
                             label: const Text('Edit trip'),
                           ),
                           TextButton.icon(
@@ -2422,6 +2448,7 @@ class _TripCard extends StatelessWidget {
                               Icons.edit_calendar_outlined,
                               size: 18,
                             ),
+                            style: narrow ? TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)) : null,
                             label: const Text('Dates & price'),
                           ),
                           Tooltip(

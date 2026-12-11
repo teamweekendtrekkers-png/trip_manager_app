@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.72.0+94': [
+    'Read more of each trip name and location on narrow phones.',
+    'Scan prices and departure dates together on desktop trip cards.',
+  ],
   '1.71.0+93': [
     'Open departures, traveller check-in and Customer Journey directly from More on phones.',
     'Press Ctrl+K on desktop to find a tool, including homepage hero and traveller collage editing.',
