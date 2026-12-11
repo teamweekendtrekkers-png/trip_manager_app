@@ -2,7 +2,7 @@ name: trip_manager_app
 description: "Trip Manager App for Team Weekend Trekkers - Manage trips from mobile"
 publish_to: 'none'
 
-version: 1.72.0+94
+version: 1.73.0+95
 
 environment:
   sdk: ^3.10.4

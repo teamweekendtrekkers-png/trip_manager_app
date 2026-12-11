@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.73.0+95': [
+    'Keep crop edits open if upload fails and preview the saved crop immediately.',
+  ],
   '1.72.0+94': [
     'Read more of each trip name and location on narrow phones.',
     'Scan prices and departure dates together on desktop trip cards.',

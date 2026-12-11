@@ -44,6 +44,7 @@ enum _CoverSource { upload, library, defaultPhoto }
 class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
   late String field = widget.slots.keys.first;
   bool busy = false;
+  final _savedPreviews = <String, Uint8List>{};
 
   Future<void> choose(_CoverSource source) async {
     final selected = field;
@@ -78,36 +79,49 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
           : await (await ImagePicker().pickImage(source: ImageSource.gallery))
               ?.readAsBytes();
       if (bytes == null || !mounted) return;
-      final alignment = await showDialog<Alignment>(
+      final savedPath = await showDialog<String>(
         context: context,
-        builder: (_) => _CropDialog(bytes: bytes, ratio: width / height),
+        barrierDismissible: false,
+        builder: (_) => _CropDialog(
+          bytes: bytes,
+          ratio: width / height,
+          save: (alignment) async {
+            final cropped = await _crop(bytes, width, height, alignment);
+            if (!mounted) throw StateError('Reopen this editor and try again.');
+            final current = context.read<SettingsProvider>().settings;
+            if (current.repositoryOwner != settings.repositoryOwner ||
+                current.repositoryName != settings.repositoryName ||
+                current.branch != settings.branch ||
+                current.githubToken != settings.githubToken) {
+              throw StateError('Repository settings changed. Reopen the editor and try again.');
+            }
+            final dir = await Directory.systemTemp.createTemp('trip-cover-');
+            final file = File('${dir.path}${Platform.pathSeparator}cover.png');
+            try {
+              await file.writeAsBytes(cropped);
+              final result = await ImageUploadService(settings: settings).uploadImage(
+                imageFile: file,
+                tripId: tripId,
+                coverFolder: folder,
+              );
+              final path = result.imagePath;
+              if (!result.success || path == null) {
+                throw StateError(result.error ?? 'Upload failed.');
+              }
+              if (mounted) _savedPreviews[path] = cropped;
+              return path;
+            } finally {
+              if (await file.exists()) await file.delete();
+              await dir.delete();
+            }
+          },
+        ),
       );
-      if (alignment == null || !mounted) return;
-      final current = context.read<SettingsProvider>().settings;
-      if (current.repositoryOwner != settings.repositoryOwner ||
-          current.repositoryName != settings.repositoryName ||
-          current.branch != settings.branch ||
-          current.githubToken != settings.githubToken) {
-        throw StateError('Repository settings changed. Reopen the trip and try again.');
-      }
-
-      final dir = await Directory.systemTemp.createTemp('trip-cover-');
-      final file = File('${dir.path}${Platform.pathSeparator}cover.png');
-      try {
-        await file.writeAsBytes(await _crop(bytes, width, height, alignment));
-        if (!mounted) return;
-        final result = await ImageUploadService(settings: settings).uploadImage(
-          imageFile: file,
-          tripId: tripId,
-          coverFolder: folder,
+      if (savedPath != null && mounted) {
+        widget.onChanged(selected, savedPath);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Crop applied. Save and publish to update the website.')),
         );
-        if (!result.success || result.imagePath == null) {
-          throw StateError(result.error ?? 'Upload failed.');
-        }
-        if (mounted) widget.onChanged(selected, result.imagePath);
-      } finally {
-        if (await file.exists()) await file.delete();
-        await dir.delete();
       }
     } catch (error) {
       if (mounted) {
@@ -190,7 +204,7 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
             aspectRatio: ratio,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: switch (widget.localPhotoBytes?.call(path)) {
+              child: switch (_savedPreviews[path] ?? widget.localPhotoBytes?.call(path)) {
                 final Uint8List bytes => Image.memory(bytes, fit: BoxFit.cover),
                 null => Image.network(
                   widget.imageUrl(path),
@@ -310,9 +324,10 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
 }
 
 class _CropDialog extends StatefulWidget {
-  const _CropDialog({required this.bytes, required this.ratio});
+  const _CropDialog({required this.bytes, required this.ratio, required this.save});
   final Uint8List bytes;
   final double ratio;
+  final Future<String> Function(Alignment) save;
 
   @override
   State<_CropDialog> createState() => _CropDialogState();
@@ -320,6 +335,24 @@ class _CropDialog extends StatefulWidget {
 
 class _CropDialogState extends State<_CropDialog> {
   Alignment alignment = Alignment.center;
+  bool saving = false;
+  String? error;
+
+  Future<void> _save() async {
+    setState(() {
+      saving = true;
+      error = null;
+    });
+    try {
+      final path = await widget.save(alignment);
+      if (mounted) Navigator.pop(context, path);
+    } catch (failure) {
+      if (mounted) setState(() {
+        error = failure.toString();
+        saving = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -340,24 +373,26 @@ class _CropDialogState extends State<_CropDialog> {
               min: -1,
               max: 1,
               value: alignment.x,
-              onChanged: (x) => setState(() => alignment = Alignment(x, alignment.y)),
+              onChanged: saving ? null : (x) => setState(() => alignment = Alignment(x, alignment.y)),
             ),
             const Text('Vertical position'),
             Slider(
               min: -1,
               max: 1,
               value: alignment.y,
-              onChanged: (y) => setState(() => alignment = Alignment(alignment.x, y)),
+              onChanged: saving ? null : (y) => setState(() => alignment = Alignment(alignment.x, y)),
             ),
+            if (saving) const LinearProgressIndicator(),
+            if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],
         ),
       ),
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      TextButton(onPressed: saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
       FilledButton(
-        onPressed: () => Navigator.pop(context, alignment),
-        child: const Text('Save crop'),
+        onPressed: saving ? null : _save,
+        child: Text(saving ? 'Saving crop…' : 'Save crop'),
       ),
     ],
   );
