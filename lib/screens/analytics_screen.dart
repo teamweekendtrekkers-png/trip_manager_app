@@ -432,6 +432,33 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     load();
   }
 
+  Widget tripPageActions() {
+    final actions = report?['booking_intent'] as Map? ?? const {};
+    return section('Trip page actions', [
+      const Text('Tracked sessions per action for the selected trip, period and device.'),
+      const SizedBox(height: 8),
+      for (final (key, label) in const [
+        ('brochure_opened', 'Opened brochure'),
+        ('brochure_download_clicked', 'Clicked Download PDF'),
+        ('brochure_share_clicked', 'Tapped Share PDF'),
+        ('brochure_share_handoff', 'Share handed off to the device'),
+        ('itinerary_opened', 'Tapped Itinerary'),
+        ('pickup_opened', 'Tapped Pickup points'),
+        ('inclusions_opened', 'Tapped Inclusions & exclusions'),
+        ('dates_opened', 'Opened dates'),
+        ('checkout_clicked', 'Tapped Continue to checkout'),
+        ('whatsapp_clicked', 'Tapped WhatsApp'),
+      ])
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(label),
+          trailing: Text('${number(actions[key])}'),
+        ),
+      const Text('A share handoff does not identify the recipient or confirm delivery.'),
+    ]);
+  }
+
   Widget biggestDrop(List<Map<String, dynamic>> funnel) {
     var gap = 0;
     var next = 0;
@@ -1090,6 +1117,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         ),
                       ]),
                   ],
+                  if (view == _ReportView.overview) tripPageActions(),
                   if (view == _ReportView.releases) releaseComparison(),
                   if (view == _ReportView.departures) departureBreakdown(),
                   if (view == _ReportView.trips) tripBreakdown(),

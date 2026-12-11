@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.74.0+96': [
+    'See brochure opens, downloads, share actions and trip shortcut clicks in Customer Journey.',
+  ],
   '1.73.0+95': [
     'Keep crop edits open if upload fails and preview the saved crop immediately.',
   ],
