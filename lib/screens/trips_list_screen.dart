@@ -2,6 +2,7 @@ import '../widgets/app_version_card.dart';
 import '../models/homepage_config.dart';
 import '../services/homepage_settings_service.dart';
 import '../services/github_service.dart';
+import '../services/commerce_settings_service.dart';
 import '../services/trip_visibility.dart';
 import '../services/trip_workspace_filter.dart';
 import '../services/draft_store.dart';
@@ -90,6 +91,26 @@ class _TripsListScreenState extends State<TripsListScreen> {
     });
   }
 
+  Map? _payment;
+  int _paymentRequest=0;
+  Future<void> _loadAccounts() async {
+    final request=++_paymentRequest;
+    final settings=context.read<SettingsProvider>().settings;
+    Map? next;
+    try {
+      final config=await CommerceSettingsService(GitHubService(settings:settings)).load();
+      next=config['payment'];
+    }catch(_){next=null;}
+    if(mounted&&request==_paymentRequest)setState(()=>_payment=next);
+  }
+  String _accountLabel(String id){
+    final p=_payment;
+    if(p==null)return 'Payment settings';
+    final routes=p['accountRoutes'] as Map? ?? {};
+    final account=(p['profiles'] as List).firstWhere((a)=>a['id']==(routes[id]??p['activeProfileId']));
+    final count=routes.keys.where((key)=>key.startsWith('$id|')).length;
+    return '${account["label"]}${routes.containsKey(id)?"":" · default"}${count==0?"":" · $count overrides"}';
+  }
   Future<void> _loadTrips() async {
     final settingsProvider = context.read<SettingsProvider>();
     if (!settingsProvider.isConfigured) {
@@ -98,6 +119,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
     }
 
     final tripsProvider = context.read<TripsProvider>();
+    _loadAccounts();
     tripsProvider.updateSettings(settingsProvider.settings);
     final refreshed = await tripsProvider.refreshTrips();
 
@@ -325,6 +347,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
     };
     if (route == null) return;
     await Navigator.push(context, route);
+    if(mounted&&destination==ManagerDestination.payments)_loadAccounts();
     if (mounted && destination == ManagerDestination.homepage) _loadSelection();
     if (destination == ManagerDestination.settings && mounted) {
       await _confirmAndRefresh();
@@ -1391,6 +1414,11 @@ class _TripsListScreenState extends State<TripsListScreen> {
                                                       : tripId,
                                                 ),
                                                 child: _TripCard(
+                                                  accountLabel:_accountLabel(tripId),
+                                                  changeAccount:()async{
+                                                    await Navigator.push(context,MaterialPageRoute(builder:(_)=>CommerceSettingsScreen(tripId:tripId)));
+                                                    if(mounted)_loadAccounts();
+                                                  },
                                                   trip: trip,
                                                   publishedSlug:
                                                       publishedSlugs[tripId],
@@ -1550,7 +1578,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
           initialSection: initialSection,
         ),
       ),
-    );
+    ).then((_) { if (mounted) _loadAccounts(); });
   }
 
   void _toggleFeatured(String tripId) {
@@ -2217,7 +2245,11 @@ class _TripCard extends StatelessWidget {
   final String upcomingLabel;
   final String? publishedSlug;
 
+  final String accountLabel;
+  final VoidCallback changeAccount;
   const _TripCard({
+    required this.accountLabel,
+    required this.changeAccount,
     required this.trip,
     required this.onTap,
     required this.onDelete,
@@ -2451,6 +2483,7 @@ class _TripCard extends StatelessWidget {
                             style: narrow ? TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)) : null,
                             label: const Text('Dates & price'),
                           ),
+                          TextButton.icon(onPressed:changeAccount,icon:const Icon(Icons.account_balance_outlined,size:18),label:Text(accountLabel,overflow:TextOverflow.ellipsis)),
                           Tooltip(
                             message: 'Departure workspace · $upcomingLabel',
                             child: Semantics(

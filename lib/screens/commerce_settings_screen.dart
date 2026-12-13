@@ -7,7 +7,7 @@ import '../widgets/change_review.dart';
 import '../services/workspace_changes.dart';
 import '../services/draft_store.dart';
 import 'deployment_status_screen.dart';
-import 'dart:convert';
+import '../services/trip_date_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/settings_provider.dart';
@@ -16,7 +16,8 @@ import '../services/github_service.dart';
 import '../services/commerce_settings_service.dart';
 
 class CommerceSettingsScreen extends StatefulWidget {
-  const CommerceSettingsScreen({super.key, this.service, this.qrUploader});
+  const CommerceSettingsScreen({super.key, this.service, this.qrUploader, this.tripId});
+  final String? tripId;
   final Future<String?> Function()? qrUploader;
   final CommerceSettingsService? service;
   @override
@@ -53,6 +54,60 @@ class _CommerceSettingsScreenState extends State<CommerceSettingsScreen>
     dirty = true;
   }
 
+  String? chosenTrip;
+  Widget _assignments(){
+    final trips=context.watch<TripsProvider>().trips;
+    final id=chosenTrip??widget.tripId;
+    final p=config!['payment'] as Map;
+    final routes=p['accountRoutes'] as Map? ?? {};
+    final draft=currentDocument!['payment'];
+    final profiles=draft['profiles'] as List;
+    final selected=trips.where((t)=>t['id']==id).firstOrNull;
+    final dates=selected==null?<TripDateRange>[]:TripDateUtils.getUpcomingDateRanges(selected);
+    final keys={for(final d in dates)'$id|${d.key}':d.originalLabel};
+    final base=routes[id]??p['activeProfileId'];
+    Map profile(String account)=>profiles.firstWhere((a)=>a['id']==account);
+    Widget picker(String key,String label,String inherited){
+      final account=profile(routes[key]??inherited);
+      return Padding(padding:const EdgeInsets.only(top:12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        DropdownButtonFormField<String>(
+          key:ValueKey('route-$key-${routes[key]}'),initialValue:routes[key]??'',isExpanded:true,
+          decoration:InputDecoration(labelText:label),
+          items:[
+            DropdownMenuItem(value:'',child:Text('${key==id?"Default":"Trip"} · ${profile(inherited)["label"]}',overflow:TextOverflow.ellipsis)),
+            for(final a in profiles)DropdownMenuItem<String>(value:a['id'],child:Text(a['label'],overflow:TextOverflow.ellipsis)),
+          ],onChanged:busy?null:(v)=>_changed((){
+            final updated=Map<String,dynamic>.from(routes);
+            if(v==null||v.isEmpty){updated.remove(key);}else{updated[key]=v;}
+            p['accountRoutes']=updated;
+          })),
+        if(key==id||routes.containsKey(key))ExpansionTile(
+          title:Text('${account["receiverName"]} · ${account["upiId"]}'),
+          subtitle:Text(p['showQr']==true?'Preview QR code':'QR hidden at checkout'),
+          children:[if(account['qrImage']!='')_qrPreview(account['qrImage'])])
+      ]));
+    }
+    return Card(child:ExpansionTile(initiallyExpanded:widget.tripId!=null,
+      leading:const Icon(Icons.account_balance_outlined),title:const Text('Trip payment accounts'),
+      subtitle:Text('Default · ${profile(p["activeProfileId"])["label"]}'),
+      childrenPadding:const EdgeInsets.all(12),children:[
+        DropdownButtonFormField<String>(isExpanded:true,initialValue:selected?['id'],
+          decoration:const InputDecoration(labelText:'Choose trip'),
+          items:[for(final trip in trips) DropdownMenuItem<String>(value:trip['id'],child:Text((trip['title']??trip['id']).toString(),overflow:TextOverflow.ellipsis))],
+          onChanged:busy?null:(v)=>setState(()=>chosenTrip=v)),
+        if(selected!=null&&id!=null)...[
+          picker(id,'Trip account',p['activeProfileId']),
+          ExpansionTile(key:ValueKey(id),title:const Text('Departure overrides'),
+            subtitle:Text('${keys.keys.where(routes.containsKey).length} overrides · ${dates.length} upcoming'),
+            children:[for(final entry in keys.entries)picker(entry.key,entry.value,base),
+            for(final k in routes.keys.where((k)=>k.startsWith('$id|')&&!keys.containsKey(k)))
+              picker(k,k.split('|').last,base)]),
+          const Text('Publish payment settings separately from trip edits. Existing payment reports stay unchanged.'),
+        ],
+        for(final k in routes.keys.where((k)=>!trips.any((t)=>t['id']==k.split('|').first)))
+          ListTile(title:Text(k),trailing:IconButton(tooltip:'Remove assignment',icon:const Icon(Icons.clear),onPressed:busy?null:()=>_changed(()=>routes.remove(k)))),
+      ]));
+  }
   int editingProfile=0;
   void _loadProfileFields(){
     final account=(config!['payment']['profiles'] as List)[editingProfile] as Map;
@@ -74,7 +129,7 @@ class _CommerceSettingsScreenState extends State<CommerceSettingsScreen>
     final active=config!['payment']['activeProfileId'];
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       const Text('Two saved payment accounts',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
-      const Text('One account is shown to customers. Edit either account, choose Use this account, then Preview & Publish.'),
+      const Text('Use this account changes the default for all trips without an override. To change just one trip, use Trip payment accounts above.'),
       const SizedBox(height:12),
       DropdownButtonFormField<int>(key:ValueKey('payment-profile-$editingProfile'),initialValue:editingProfile,isExpanded:true,decoration:const InputDecoration(labelText:'Edit payment account'),items:[for(var i=0;i<profiles.length;i++)DropdownMenuItem(value:i,child:Text('${profiles[i]['label']}${profiles[i]['id']==active?' · Active':''}'))],onChanged:busy?null:(v){if(v!=null)_selectProfile(v);}),
       TextFormField(key:ValueKey('payment-profile-label-$editingProfile'),initialValue:selected['label'].toString(),enabled:!busy,decoration:const InputDecoration(labelText:'Account label'),onChanged:(v)=>_changed(()=>selected['label']=v)),
@@ -229,6 +284,7 @@ class _CommerceSettingsScreenState extends State<CommerceSettingsScreen>
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
+        for(final route in (payment['accountRoutes'] as Map? ?? {}).entries) Text('${route.key} → ${(payment["profiles"] as List).firstWhere((a)=>a["id"]==route.value)["label"]}'),
         Text('Active account: ${(payment['profiles'] as List).firstWhere((p) => p['id'] == payment['activeProfileId'])['label']}'),
         const Text('UPI payment is the default for every bookable trip.'),
         Text(
@@ -429,6 +485,7 @@ class _CommerceSettingsScreenState extends State<CommerceSettingsScreen>
                         ),
                       ),
                       const SizedBox(height: 16),
+                      _assignments(),
                       PaymentOptionsEditor(
                         payment: config!['payment'] as Map<String, dynamic>,
                         key: ValueKey(

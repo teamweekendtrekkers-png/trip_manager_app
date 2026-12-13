@@ -17,6 +17,7 @@ import '../widgets/manager_navigation.dart';
 import 'dart:io';
 import '../widgets/device_cover_editor.dart';
 import '../widgets/trip_editor_sections.dart';
+import 'commerce_settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -654,6 +655,8 @@ class _TripEditScreenState extends State<TripEditScreen>
                             _buildSectionCard(
                               title: 'Date & Pricing',
                               children: [
+                                if(widget.trip?['id']!=null)
+                                  OutlinedButton.icon(icon:const Icon(Icons.account_balance_outlined),label:const Text('Trip payment account'),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CommerceSettingsScreen(tripId:widget.trip!['id'])))),
                                 _responsivePair(
                                   TextFormField(
                                     key: const Key('trip-price'),

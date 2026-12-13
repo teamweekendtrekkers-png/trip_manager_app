@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.75.0+97': [
+    'See and change UPI accounts from Trips, with optional departure overrides.',
+    'Review reported accounts and verified amounts by account across booking pages.',
+  ],
   '1.74.0+96': [
     'See brochure opens, downloads, share actions and trip shortcut clicks in Customer Journey.',
   ],

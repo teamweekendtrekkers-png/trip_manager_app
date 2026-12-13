@@ -89,6 +89,18 @@ class CommerceSettingsService {
         if(qr.isNotEmpty&&!validQrPath(qr))throw const FormatException('Choose an original PNG, JPG or WebP QR image.');
       }
       if(!ids.contains(payment['activeProfileId']))throw const FormatException('Choose an active payment account.');
+      final routes=payment['accountRoutes']??{};
+      if(routes is! Map)throw const FormatException('Invalid account assignments.');
+      for(final entry in routes.entries){
+        final parts=entry.key.toString().split('|');
+        if(parts.first.isEmpty||parts.length>2||(parts.length==2&&!_dateKey(parts.last))||!ids.contains(entry.value)){
+          throw const FormatException('Check trip and departure account assignments.');
+        }
+        final profile=profiles.firstWhere((a)=>a['id']==entry.value);
+        if(profile['upiId'].isEmpty||profile['receiverName'].trim().isEmpty||!validQrPath(profile['qrImage'])){
+          throw const FormatException('Complete the UPI ID, receiver and QR for each assigned account.');
+        }
+      }
       final requests=payment['requestTripIds'];
       if(requests is! List||requests.length>1000||requests.any((id)=>id is! String||!RegExp(r'^[a-z0-9][a-z0-9_-]*$').hasMatch(id))||requests.toSet().length!=requests.length)throw const FormatException('Choose unique trips for optional booking requests.');
     }

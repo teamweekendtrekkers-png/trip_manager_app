@@ -4,6 +4,16 @@ import 'package:trip_manager_app/services/trip_date_utils.dart';
 import 'package:trip_manager_app/services/trips_parser.dart';
 
 void main() {
+  test('assignments survive normalization and require complete profiles',(){
+    final config=CommerceSettingsService.defaults(),p=config['payment'];
+    p['accountRoutes']={'demo':'backup','demo|2099-10-01/2099-10-03':'backup'};
+    expect(()=>CommerceSettingsService.validate(config),throwsFormatException);
+    p['profiles'][1]={'id':'backup','label':'Backup','upiId':'backup@upi','receiverName':'Backup','qrImage':'images/backup.png'};
+    final normalized=CommerceSettingsService.normalize(config);
+    CommerceSettingsService.validate(normalized);
+    expect(normalized['payment']['accountRoutes'],p['accountRoutes']);
+    expect(normalized['payment']['activeProfileId'],'primary');
+  });
   test('legacy account is retained while the backup starts empty', () {
     final config=CommerceSettingsService.normalize({'version':1,'payment':{'upiId':'original@upi','qrImage':'images/original.png','receiverName':'Original'},'showCoupons':true,'coupons':[]});
     final p=config['payment'];

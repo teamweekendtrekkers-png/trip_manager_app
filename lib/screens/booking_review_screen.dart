@@ -42,7 +42,28 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
   int offset = 0;
   int? queueTotal;
   BookingReviewFilter filter = BookingReviewFilter.all;
+  bool allPages=false;
+  String accountFilter='All accounts';
+  String _account(Map b)=>switch(_payment(b)?['accountId']){
+    'primary'=>'Primary','backup'=>'Backup',_=>'Unassigned',
+  };
+  Widget _accountSummary(){
+    final totals=<String,num>{};
+    for(final b in visibleBookings){
+      final amount=_payment(b)?['amount'];
+      if(b['payment_review_status']=='verified'&&amount is num){
+        totals[_account(b)]=(totals[_account(b)]??0)+amount;
+      }
+    }
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Include all booking pages'),subtitle:const Text('Apply account filters and totals to all matching bookings'),value:allPages,onChanged:busy?null:(v)=>_load(pageOffset:0,includeAll:v)),
+      Wrap(spacing:6,children:[for(final label in ['All accounts','Primary','Backup','Unassigned'])
+        ChoiceChip(label:Text(label),selected:accountFilter==label,onSelected:(_)=>setState(()=>accountFilter=label))]),
+      Text('Verified ${allPages?'across matching bookings':'on this page'} · ${totals.isEmpty?"₹0":totals.entries.map((e)=>"${e.key} ₹${e.value.toStringAsFixed(2)}").join(" · ")}'),
+    ]);
+  }
   List<Map<String, dynamic>> get visibleBookings => bookings
+      .where((b)=>accountFilter=='All accounts'||_account(b)==accountFilter)
       .where(
         (booking) =>
             queueTotal != null || matchesBookingReview(booking, filter),
@@ -86,7 +107,8 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
     super.dispose();
   }
 
-  Future<void> _load({int? pageOffset}) async {
+  Future<void> _load({int? pageOffset,bool? includeAll}) async {
+    final full=includeAll??allPages;
     setState(() {
       busy = true;
       error = null;
@@ -100,17 +122,30 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
         if (mounted) setState(() => bookings = rows);
         return;
       }
-      final next = pageOffset ?? offset;
+      final next = full?0:pageOffset ?? offset;
+      final query=search.text;
       final result = await service.queue(
         filter: filter.name,
-        search: search.text,
+        search: query,
         offset: next,
         tripId: widget.tripId,
         departure: widget.departure,
       );
+      final rows=[...result.rows];
+      if(full){
+        while(mounted && (result.total==null?rows.isNotEmpty&&rows.length%50==0:rows.length<result.total!)){
+          final page=await service.queue(filter:filter.name,search:query,offset:rows.length,tripId:widget.tripId,departure:widget.departure);
+          if(page.rows.isEmpty)break;
+          rows.addAll(page.rows);
+          if(result.total==null&&page.rows.length<50)break;
+        }
+        final ids=<Object>{};
+        rows.removeWhere((row)=>row['id']!=null&&!ids.add(row['id']));
+      }
       if (mounted)
         setState(() {
-          bookings = result.rows;
+          allPages=full;
+          bookings = rows;
           queueTotal = result.total;
           offset = next;
         });
@@ -461,12 +496,12 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
               ],
             ),
             Text(
-              queueTotal == null
+              allPages||accountFilter!='All accounts' ? '${visibleBookings.length} shown · ${allPages?"all pages":"current page"}' : queueTotal == null
                   ? '${visibleBookings.length} of ${bookings.length} bookings on this page'
                   : '${queueTotal!} matching bookings',
               key: const Key('booking-results-count'),
             ),
-            if (search.text.isNotEmpty || filter != BookingReviewFilter.all)
+            if (accountFilter!='All accounts'||search.text.isNotEmpty || filter != BookingReviewFilter.all)
               TextButton.icon(
                 key: const Key('clear-booking-filters'),
                 onPressed: busy
@@ -474,6 +509,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                     : () {
                         setState(() {
                           filter = BookingReviewFilter.all;
+                          accountFilter='All accounts';
                           search.clear();
                         });
                         _load(pageOffset: 0);
@@ -481,6 +517,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                 icon: const Icon(Icons.filter_alt_off),
                 label: const Text('Clear search & filters'),
               ),
+            _accountSummary(),
             if (visibleBookings.isEmpty && !busy)
               ListTile(
                 title: const Text('No bookings found'),
@@ -513,7 +550,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                               ),
                               if (report != null) ...[
                                 SelectableText(
-                                  'Amount reported: ₹${report['amount']}\nTransaction ID: ${report['transactionId']}\n${report['type'] == 'half' ? '50% advance' : 'Full payment'}',
+                                  'Reported account: ${_account(booking)}\nAmount reported: ₹${report['amount']}\nTransaction ID: ${report['transactionId']}\n${report['type'] == 'half' ? '50% advance' : 'Full payment'}',
                                 ),
                                 if (booking['traveller_details']
                                     case final List details)
@@ -584,7 +621,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                 Text('Page ${offset ~/ 50 + 1}'),
                 TextButton(
                   onPressed:
-                      busy ||
+                      busy || allPages ||
                           (queueTotal == null
                               ? bookings.length < 50
                               : offset + bookings.length >= queueTotal!)

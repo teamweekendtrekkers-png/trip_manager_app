@@ -78,11 +78,22 @@ void main() {
           child: MaterialApp(
             home: CommerceSettingsScreen(
               service: CommerceSettingsService(github),
+              tripId:'demo',
               qrUploader: () async => 'images/trips/demo-qr.png',
             ),
           ),
         ),
       );
+      await tester.pumpAndSettle();
+      await show(tester,'route-demo-null');
+      await tester.tap(find.byKey(const Key('route-demo-null')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Backup account').last);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('route-demo-backup')),findsOneWidget);
+      await tester.ensureVisible(find.text('Trip payment accounts'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Trip payment accounts'));
       await tester.pumpAndSettle();
       await show(tester, 'payment-eligibility');
       await tester.tap(find.byKey(const Key('payment-eligibility')));
@@ -134,6 +145,7 @@ void main() {
       expect(payment['profiles'][0]['upiId'], 'primary@upi');
       expect(payment['profiles'][1]['upiId'], 'backup@upi');
       expect(payment['qrImage'], 'images/trips/demo-qr.png');
+      expect(payment['accountRoutes'],{'demo':'backup'});
       expect(payment['requestTripIds'], ['demo']);
       expect(tripService.atomicCalls, isEmpty);
       expect(tester.takeException(), isNull);
