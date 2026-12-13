@@ -105,7 +105,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
   }
   String _accountLabel(String id){
     final p=_payment;
-    if(p==null)return 'Payment settings';
+    if(p==null)return '';
     final routes=p['accountRoutes'] as Map? ?? {};
     final account=(p['profiles'] as List).firstWhere((a)=>a['id']==(routes[id]??p['activeProfileId']));
     final count=routes.keys.where((key)=>key.startsWith('$id|')).length;
@@ -2407,6 +2407,9 @@ class _TripCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          if(accountLabel.isNotEmpty) Flexible(child:Tooltip(message:'Change payment account · $accountLabel',child:TextButton(
+                            onPressed:changeAccount,style:TextButton.styleFrom(visualDensity:VisualDensity.compact),
+                            child:Text('UPI · $accountLabel',maxLines:1,overflow:TextOverflow.ellipsis)))),
                         ],
                       ),
                       const SizedBox(height: 4),
@@ -2483,7 +2486,6 @@ class _TripCard extends StatelessWidget {
                             style: narrow ? TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)) : null,
                             label: const Text('Dates & price'),
                           ),
-                          TextButton.icon(onPressed:changeAccount,icon:const Icon(Icons.account_balance_outlined,size:18),label:Text(accountLabel,overflow:TextOverflow.ellipsis)),
                           Tooltip(
                             message: 'Departure workspace · $upcomingLabel',
                             child: Semantics(

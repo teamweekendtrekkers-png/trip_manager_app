@@ -11,7 +11,13 @@ import '../services/pickup_service.dart';
 import '../services/pickup_workbook.dart';
 
 class PickupManifestScreen extends StatefulWidget {
-  const PickupManifestScreen({super.key, this.initialDeparture, this.service});
+  const PickupManifestScreen({
+    super.key,
+    this.initialDeparture,
+    this.service,
+    this.history = false,
+  });
+  final bool history;
 
   final String? initialDeparture;
   final PickupService? service;
@@ -67,6 +73,11 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
   }
 
   Future<void> _loadDepartures() async {
+    if (widget.history) {
+      final entries = await service.history();
+      if (mounted) setState(() => rows = entries);
+      return;
+    }
     final result = await service.departures();
     if (!mounted) return;
     final requested = selected ?? widget.initialDeparture;
@@ -95,7 +106,9 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
   }
 
   Future<void> _downloadExcel() async {
-    final departure = departures.where((trip) => trip.slug == selected).firstOrNull;
+    final departure = departures
+        .where((trip) => trip.slug == selected)
+        .firstOrNull;
     if (departure == null || rows.isEmpty) return;
     final bytes = buildPickupWorkbook(departure, rows, stops);
     final slug = departure.slug.replaceAll(RegExp(r'[^a-zA-Z0-9-]'), '-');
@@ -121,7 +134,11 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
       );
     } else {
       await Share.shareXFiles([
-        XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+        XFile(
+          file.path,
+          mimeType:
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ),
       ]);
     }
   }
@@ -167,7 +184,9 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                   TextFormField(
                     initialValue: name,
                     maxLength: 100,
-                    decoration: const InputDecoration(labelText: 'Lead traveller'),
+                    decoration: const InputDecoration(
+                      labelText: 'Lead traveller',
+                    ),
                     validator: (value) => value!.trim().isEmpty
                         ? 'Enter the lead traveller’s name'
                         : null,
@@ -176,12 +195,15 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                   TextFormField(
                     initialValue: phone,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Phone number'),
+                    decoration: const InputDecoration(
+                      labelText: 'Phone number',
+                    ),
                     validator: (value) {
                       final input = value!.trim();
                       final digits = input.replaceAll(RegExp(r'[^0-9]'), '');
                       return RegExp(r'^\+?[0-9 ()-]{10,21}$').hasMatch(input) &&
-                              digits.length >= 10 && digits.length <= 15
+                              digits.length >= 10 &&
+                              digits.length <= 15
                           ? null
                           : 'Enter a valid phone number';
                     },
@@ -190,7 +212,9 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                   TextFormField(
                     initialValue: people.toString(),
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Total travellers'),
+                    decoration: const InputDecoration(
+                      labelText: 'Total travellers',
+                    ),
                     validator: (value) {
                       final count = int.tryParse(value!.trim());
                       return count != null && count >= 1 && count <= 50
@@ -202,17 +226,22 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                   DropdownButtonFormField<String>(
                     initialValue: stop,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Pickup point'),
+                    decoration: const InputDecoration(
+                      labelText: 'Pickup point',
+                    ),
                     items: [
                       for (final item in stops)
                         DropdownMenuItem(
                           value: item['id'] as String,
-                          child: Text(item['name'] as String,
-                              overflow: TextOverflow.ellipsis),
+                          child: Text(
+                            item['name'] as String,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                     ],
                     onChanged: (value) => stop = value,
-                    validator: (value) => value == null ? 'Select a pickup point' : null,
+                    validator: (value) =>
+                        value == null ? 'Select a pickup point' : null,
                   ),
                   TextFormField(
                     initialValue: passengers,
@@ -221,7 +250,10 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                       labelText: 'Additional traveller names',
                       helperText: 'Optional · one name per line',
                     ),
-                    validator: (value) => value!.split('\n').any((line) => line.trim().length > 100)
+                    validator: (value) =>
+                        value!
+                            .split('\n')
+                            .any((line) => line.trim().length > 100)
                         ? 'Keep each name within 100 characters'
                         : null,
                     onSaved: (value) => passengers = value!,
@@ -232,7 +264,10 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () {
               if (!form.currentState!.validate()) return;
@@ -251,10 +286,19 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
     }
     await _run(() async {
       if (names.length >= people) {
-        throw StateError('Enter no more than ${people - 1} additional traveller names.');
+        throw StateError(
+          'Enter no more than ${people - 1} additional traveller names.',
+        );
       }
-      await service.saveCheckIn(slug, code: party?['code'] as String?,
-          name: name, phone: phone, people: people, stop: stop!, passengers: names);
+      await service.saveCheckIn(
+        slug,
+        code: party?['code'] as String?,
+        name: name,
+        phone: phone,
+        people: people,
+        stop: stop!,
+        passengers: names,
+      );
       await _loadList();
     });
   }
@@ -284,15 +328,22 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                     initialValue: savedBalance == null
                         ? ''
                         : (savedBalance / 100).toStringAsFixed(2),
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'Balance to collect (₹)',
-                      helperText: 'Total for this party. Leave blank if unknown.',
+                      helperText:
+                          'Total for this party. Leave blank if unknown.',
                     ),
                     validator: (value) {
                       final text = (value ?? '').trim();
-                      return text.isEmpty || RegExp(r'^[0-9]{1,7}(\.[0-9]{1,2})?$').hasMatch(text)
-                          ? null : 'Enter an amount such as 1500 or 1500.50';
+                      return text.isEmpty ||
+                              RegExp(
+                                r'^[0-9]{1,7}(\.[0-9]{1,2})?$',
+                              ).hasMatch(text)
+                          ? null
+                          : 'Enter an amount such as 1500 or 1500.50';
                     },
                     onSaved: (value) {
                       final text = (value ?? '').trim();
@@ -301,21 +352,28 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                         return;
                       }
                       final parts = text.split('.');
-                      balance = int.parse(parts.first) * 100 +
-                          (parts.length == 1 ? 0 : int.parse(parts.last.padRight(2, '0')));
+                      balance =
+                          int.parse(parts.first) * 100 +
+                          (parts.length == 1
+                              ? 0
+                              : int.parse(parts.last.padRight(2, '0')));
                     },
                   ),
                   TextFormField(
                     initialValue: room,
                     maxLength: 120,
-                    decoration: const InputDecoration(labelText: 'Room allocation'),
+                    decoration: const InputDecoration(
+                      labelText: 'Room allocation',
+                    ),
                     onSaved: (value) => room = (value ?? '').trim(),
                   ),
                   TextFormField(
                     initialValue: request,
                     maxLength: 500,
                     maxLines: 3,
-                    decoration: const InputDecoration(labelText: 'Special requests'),
+                    decoration: const InputDecoration(
+                      labelText: 'Special requests',
+                    ),
                     onSaved: (value) => request = (value ?? '').trim(),
                   ),
                 ],
@@ -342,8 +400,11 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
     if (saved != true || !mounted || selected != slug) return;
     await _run(() async {
       await service.saveCaptainDetails(
-        slug, party['code'] as String,
-        balancePaise: balance, room: room, request: request,
+        slug,
+        party['code'] as String,
+        balancePaise: balance,
+        room: room,
+        request: request,
       );
       await _loadList();
     });
@@ -356,10 +417,18 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
       context: context,
       builder: (dialog) => AlertDialog(
         title: const Text('Remove check-in?'),
-        content: Text('Remove ${party['lead_name']} and their group from this departure’s roster?'),
+        content: Text(
+          'Remove ${party['lead_name']} and their group from this departure’s roster?',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Remove')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Remove'),
+          ),
         ],
       ),
     );
@@ -367,6 +436,55 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
     await _run(() async {
       await service.removeCheckIn(slug, party['code'] as String);
       await _loadList();
+    });
+  }
+
+  Future<void> _editDeparture(PickupDeparture trip, bool rename) async {
+    var title = trip.title;
+    final action = rename
+        ? 'Rename'
+        : trip.open
+        ? 'Close'
+        : 'Reopen';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text('$action departure?'),
+        content: rename
+            ? TextFormField(
+                initialValue: title,
+                maxLength: 100,
+                decoration: const InputDecoration(
+                  labelText: 'Trip name',
+                  helperText: 'Your shared link stays the same.',
+                ),
+                onChanged: (value) => title = value,
+              )
+            : Text(
+                trip.open
+                    ? 'Hide ${trip.title} from published lists and stop new check-ins? Saved records stay in All check-ins.'
+                    : 'Make ${trip.title} visible again?',
+              ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _run(() async {
+      await service.updateDeparture(
+        trip.slug,
+        title: rename ? title : null,
+        open: rename ? null : !trip.open,
+      );
+      if (mounted) await _loadDepartures();
     });
   }
 
@@ -379,18 +497,28 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
   Widget build(BuildContext context) {
     final query = rosterSearch.text.trim().toLowerCase();
     final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
-    final phoneSearch = digits.isNotEmpty && RegExp(r'^[+0-9 ()-]+$').hasMatch(query);
+    final phoneSearch =
+        digits.isNotEmpty && RegExp(r'^[+0-9 ()-]+$').hasMatch(query);
     final filtering = query.isNotEmpty || pickupFilter != null;
     final visibleRows = rows.where((row) {
       if (pickupFilter != null && row['stop'] != pickupFilter) return false;
       if (query.isEmpty) return true;
       final names = [
         row['lead_name'],
+        if (widget.history) ...[
+          row['pickup_departures']?['title'],
+          row['pickup_departures']?['departure_date'],
+          row['pickup_stops']?['name'],
+        ],
         ...((row['passenger_names'] as List?) ?? const []),
       ];
-      return names.whereType<String>().any((name) => name.toLowerCase().contains(query)) ||
-          (phoneSearch && (row['phone']?.toString() ?? '')
-              .replaceAll(RegExp(r'[^0-9]'), '').contains(digits));
+      return names.whereType<String>().any(
+            (name) => name.toLowerCase().contains(query),
+          ) ||
+          (phoneSearch &&
+              (row['phone']?.toString() ?? '')
+                  .replaceAll(RegExp(r'[^0-9]'), '')
+                  .contains(digits));
     }).toList();
     final byStop = <String, List<Map<String, dynamic>>>{};
     final stopLabels = {for (final stop in stops) stop['id']: stop};
@@ -406,7 +534,7 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
     ];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pickup check-ins'),
+        title: Text(widget.history ? 'All check-ins' : 'Pickup check-ins'),
         actions: [
           if (service.signedIn)
             TextButton(
@@ -490,7 +618,85 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                         }),
                   child: const Text('Sign in'),
                 ),
+              ] else if (widget.history) ...[
+                TextField(
+                  controller: rosterSearch,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Trip, date, pickup, traveller or phone',
+                    prefixIcon: Icon(Icons.search),
+                  ),
+                ),
+                ListTile(
+                  title: Text(
+                    '${_total(visibleRows)} travellers · ${visibleRows.length} groups',
+                  ),
+                  subtitle: Text(
+                    '${visibleRows.map((r) => r["departure"]).toSet().length} departures',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Refresh history',
+                    onPressed: busy ? null : () => _run(_loadDepartures),
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ),
+                if (!busy && visibleRows.isEmpty && error == null)
+                  const Text('No matching check-ins'),
+                for (final row in visibleRows)
+                  Card(
+                    child: ListTile(
+                      title: Text(
+                        '${row["pickup_departures"]?["title"] ?? row["departure"]} · ${row["pickup_departures"]?["departure_date"] ?? ""}',
+                      ),
+                      subtitle: Text(
+                        [
+                              row['lead_name'],
+                              ...(row['passenger_names'] as List? ?? []),
+                              row['phone'],
+                              row['pickup_stops']?['name'],
+                            ]
+                            .whereType<String>()
+                            .where((s) => s.isNotEmpty)
+                            .join(' · '),
+                      ),
+                      trailing: Text('× ${row["party_size"]}'),
+                      onTap: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => PickupManifestScreen(
+                              service: service,
+                              initialDeparture: row['departure'],
+                            ),
+                          ),
+                        );
+                        if (mounted) {
+                          setState(() => rows = []);
+                          if (service.signedIn) await _run(_loadDepartures);
+                        }
+                      },
+                    ),
+                  ),
               ] else ...[
+                for (final trip in departures.where((d) => d.slug == selected))
+                  Wrap(
+                    children: [
+                      TextButton.icon(
+                        onPressed: busy
+                            ? null
+                            : () => _editDeparture(trip, true),
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Rename departure'),
+                      ),
+                      TextButton.icon(
+                        onPressed: busy
+                            ? null
+                            : () => _editDeparture(trip, false),
+                        icon: const Icon(Icons.inventory_2_outlined),
+                        label: Text(trip.open ? 'Close list' : 'Reopen list'),
+                      ),
+                    ],
+                  ),
                 if (departures.isNotEmpty)
                   DropdownButtonFormField<String>(
                     key: ValueKey(selected),
@@ -529,13 +735,17 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                       label: const Text('Refresh check-ins'),
                     ),
                     OutlinedButton.icon(
-                      onPressed: busy || rows.isEmpty ? null : () => _run(_downloadExcel),
+                      onPressed: busy || rows.isEmpty
+                          ? null
+                          : () => _run(_downloadExcel),
                       icon: const Icon(Icons.download_outlined),
                       label: const Text('Download Excel'),
                     ),
                     if (selected != null)
                       FilledButton.icon(
-                        onPressed: busy || stops.isEmpty ? null : () => _editCheckIn(),
+                        onPressed: busy || stops.isEmpty
+                            ? null
+                            : () => _editCheckIn(),
                         icon: const Icon(Icons.person_add_outlined),
                         label: const Text('Add check-in'),
                       ),
@@ -585,13 +795,21 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                       key: ValueKey(pickupFilter),
                       initialValue: pickupFilter ?? '',
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Pickup point'),
+                      decoration: const InputDecoration(
+                        labelText: 'Pickup point',
+                      ),
                       items: [
-                        const DropdownMenuItem(value: '', child: Text('All pickup points')),
+                        const DropdownMenuItem(
+                          value: '',
+                          child: Text('All pickup points'),
+                        ),
                         for (final stop in stops)
                           DropdownMenuItem(
                             value: stop['id'] as String,
-                            child: Text(stop['name'] as String, overflow: TextOverflow.ellipsis),
+                            child: Text(
+                              stop['name'] as String,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                       ],
                       onChanged: (value) => setState(() {
@@ -600,7 +818,9 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                     ),
                 ],
                 if (filtering && visibleRows.isEmpty && rows.isNotEmpty)
-                  const ListTile(title: Text('No check-ins match your filters.')),
+                  const ListTile(
+                    title: Text('No check-ins match your filters.'),
+                  ),
                 if (!busy && error == null && rows.isEmpty)
                   Text(
                     departures.isEmpty
@@ -623,19 +843,29 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                     onPressed: () async {
                       final counts = <String, int>{};
                       for (final row in rows) {
-                        final stopName = stopLabels[row['stop']]?['name']?.toString() ??
+                        final stopName =
+                            stopLabels[row['stop']]?['name']?.toString() ??
                             'Pickup not selected';
-                        counts.update(stopName, (total) => total + _total([row]),
-                            ifAbsent: () => _total([row]));
+                        counts.update(
+                          stopName,
+                          (total) => total + _total([row]),
+                          ifAbsent: () => _total([row]),
+                        );
                       }
-                      await Clipboard.setData(ClipboardData(text: [
-                        '${_total(rows)} travellers checked in · ${rows.length} parties',
-                        for (final entry in counts.entries)
-                          '${entry.key}: ${entry.value} travellers',
-                      ].join('\n')));
+                      await Clipboard.setData(
+                        ClipboardData(
+                          text: [
+                            '${_total(rows)} travellers checked in · ${rows.length} parties',
+                            for (final entry in counts.entries)
+                              '${entry.key}: ${entry.value} travellers',
+                          ].join('\n'),
+                        ),
+                      );
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Handover counts copied')),
+                          const SnackBar(
+                            content: Text('Handover counts copied'),
+                          ),
                         );
                       }
                     },
@@ -690,7 +920,10 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                                   enabled: !busy,
                                   tooltip: 'Manage check-in',
                                   child: const Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                                    padding: EdgeInsets.symmetric(
+                                      vertical: 12,
+                                      horizontal: 4,
+                                    ),
                                     child: Text('Manage'),
                                   ),
                                   onSelected: (action) {

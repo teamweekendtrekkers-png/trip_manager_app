@@ -1,5 +1,6 @@
 const managerReleaseNotes = <String, List<String>>{
   '1.75.0+97': [
+    'Search all check-ins by trip or traveller. Rename, close and reopen departure lists.',
     'See and change UPI accounts from Trips, with optional departure overrides.',
     'Review reported accounts and verified amounts by account across booking pages.',
   ],

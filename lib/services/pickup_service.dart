@@ -147,7 +147,8 @@ class PickupService {
     const pageSize = 200;
     for (var offset = 0; ; offset += pageSize) {
       final page = await _rows('pickup_checkins', {
-        'select': 'code,lead_name,phone,party_size,stop,passenger_names,captain_balance_paise,captain_room,captain_request',
+        'select':
+            'code,lead_name,phone,party_size,stop,passenger_names,captain_balance_paise,captain_room,captain_request',
         'departure': 'eq.$slug',
         'updated_at': 'not.is.null',
         'order': 'code',
@@ -157,6 +158,31 @@ class PickupService {
       rows.addAll(page);
       if (page.length < pageSize) return rows;
     }
+  }
+
+  Future<List<Map<String, dynamic>>> history() async {
+    final result = <Map<String, dynamic>>[];
+    while (true) {
+      final page = await _rows('pickup_checkins', {
+        'select':
+            'departure,lead_name,phone,party_size,passenger_names,updated_at,pickup_departures(title,departure_date,open),pickup_stops(name)',
+        'updated_at': 'not.is.null',
+        'order': 'updated_at.desc,code',
+        'limit': '200',
+        'offset': '${result.length}',
+      }, private: true);
+      result.addAll(page);
+      if (page.isEmpty) return result;
+    }
+  }
+
+  Future<void> updateDeparture(String slug, {String? title, bool? open}) async {
+    if (title != null && (title.trim().isEmpty || title.trim().length > 100))
+      throw StateError('Enter a trip name of 1–100 characters.');
+    await _writeCheckIn(slug, null, {
+      if (title != null) 'title': title.trim(),
+      if (open != null) 'open': open,
+    }, departureEdit: true);
   }
 
   Future<void> saveCheckIn(
@@ -202,30 +228,33 @@ class PickupService {
   });
 
   Future<void> removeCheckIn(String slug, String code) =>
-      _writeCheckIn(slug, code, {
-        'updated_at': null,
-        'shared_phone_key': null,
-      });
+      _writeCheckIn(slug, code, {'updated_at': null, 'shared_phone_key': null});
 
   Future<void> _writeCheckIn(
     String slug,
     String? code,
-    Map<String, dynamic> values,
-  ) async {
+    Map<String, dynamic> values, {
+    bool departureEdit = false,
+  }) async {
     if (!signedIn) throw StateError('Sign in to manage check-ins.');
     if (_expires!.isBefore(DateTime.now().add(const Duration(seconds: 45)))) {
       await _exchange('refresh_token', {'refresh_token': _refreshToken!});
     }
     final request = http.Request(
-      code == null ? 'POST' : 'PATCH',
-      Uri.https(_project, '/rest/v1/pickup_checkins', {
-        if (code != null) ...{
-          'code': 'eq.$code',
-          'departure': 'eq.$slug',
-          'updated_at': 'not.is.null',
-        },
-        'select': 'code',
-      }),
+      code == null && !departureEdit ? 'POST' : 'PATCH',
+      departureEdit
+          ? Uri.https(_project, '/rest/v1/pickup_departures', {
+              'slug': 'eq.$slug',
+              'select': 'slug',
+            })
+          : Uri.https(_project, '/rest/v1/pickup_checkins', {
+              if (code != null) ...{
+                'code': 'eq.$code',
+                'departure': 'eq.$slug',
+                'updated_at': 'not.is.null',
+              },
+              'select': 'code',
+            }),
     );
     request.headers.addAll({
       'apikey': await _publicKey(),
@@ -238,7 +267,9 @@ class PickupService {
       await _client.send(request).timeout(const Duration(seconds: 12)),
     );
     if (response.statusCode == 409) {
-      throw StateError('That phone number is already checked in for this departure.');
+      throw StateError(
+        'That phone number is already checked in for this departure.',
+      );
     }
     if (response.statusCode == 401 || response.statusCode == 403) {
       _accessToken = _refreshToken = null;
@@ -249,7 +280,9 @@ class PickupService {
       throw StateError('Could not save the roster change. Try again.');
     }
     if ((jsonDecode(response.body) as List).isEmpty) {
-      throw StateError('This check-in has changed. Refresh the list and try again.');
+      throw StateError(
+        'This check-in has changed. Refresh the list and try again.',
+      );
     }
   }
 }

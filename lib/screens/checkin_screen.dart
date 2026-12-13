@@ -119,13 +119,16 @@ class _CheckInScreenState extends State<CheckInScreen> {
                 onTap: loading ? null : () => _reuseLibraries(context),
               ),
               const Divider(),
+              ListTile(leading:const Icon(Icons.manage_search),title:const Text('All check-ins'),
+                subtitle:const Text('Search travellers across current and closed trips'),
+                onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PickupManifestScreen(history:true)))),
               Text('Traveller roster & sharing',
                 style: Theme.of(context).textTheme.titleLarge),
               ListTile(
                 leading: const Icon(Icons.history),
                 title: const Text('Manage traveller check-ins'),
                 subtitle: const Text(
-                  'Add, edit or remove check-ins for any departure',
+                  'Rename, close or reopen lists and edit traveller details',
                 ),
                 onTap: _review,
               ),

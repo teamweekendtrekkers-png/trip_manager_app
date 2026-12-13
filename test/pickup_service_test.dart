@@ -14,6 +14,24 @@ http.Response reply(Object body, [int status = 200]) => http.Response(
 );
 
 void main() {
+  testWidgets('combined check-ins include closed trips and match companions', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PickupManifestScreen(
+          service: _FixturePickupService(),
+          history: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 departures'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Second fixture');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Closed trek'), findsOneWidget);
+    expect(find.textContaining('Other trek'), findsNothing);
+  });
   testWidgets('shows the selected departure and submitted traveller details', (
     tester,
   ) async {
@@ -83,7 +101,9 @@ void main() {
             expect(data['departure'], 'closed-trip');
             expect(data['shared_phone_key'], '9000000001');
             expect(data['passenger_names'], ['Another traveller']);
-            return reply([{'code': 'fixture-code'}], 201);
+            return reply([
+              {'code': 'fixture-code'},
+            ], 201);
           }
           expect(request.url.queryParameters['departure'], 'eq.closed-trip');
           if (request.method == 'PATCH') {
@@ -92,7 +112,9 @@ void main() {
             final data = jsonDecode(request.body) as Map;
             expect(data['updated_at'], isNull);
             expect(data['shared_phone_key'], isNull);
-            return reply([{'code': 'fixture-code'}]);
+            return reply([
+              {'code': 'fixture-code'},
+            ]);
           }
           expect(request.url.queryParameters['updated_at'], 'not.is.null');
           return reply([
@@ -128,6 +150,27 @@ void main() {
 class _FixturePickupService extends PickupService {
   @override
   bool get signedIn => true;
+
+  @override
+  Future<List<Map<String, dynamic>>> history() async => [
+    {
+      ...(await checkIns('closed-trip')).first,
+      'departure': 'closed-trip',
+      'pickup_departures': {
+        'title': 'Closed trek',
+        'departure_date': '2026-11-23',
+      },
+    },
+    {
+      'departure': 'other-trip',
+      'pickup_departures': {
+        'title': 'Other trek',
+        'departure_date': '2026-11-30',
+      },
+      'party_size': 1,
+      'lead_name': 'Someone else',
+    },
+  ];
 
   @override
   Future<List<PickupDeparture>> departures() async => [
