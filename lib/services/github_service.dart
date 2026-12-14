@@ -566,6 +566,7 @@ class GitHubService {
   }
 
   /// List images in the images/trips directory
+  final photoHashes = <String,String>{};
   Future<List<String>> listPhotoPaths() async {
     final response = await _dio.get(
       '$_repoPath/git/trees/${Uri.encodeComponent(settings.branch)}',
@@ -575,6 +576,12 @@ class GitHubService {
       throw StateError(
         'Photo list is incomplete. Narrow the repository image library before retrying.',
       );
+    photoHashes.clear();
+    for (final item in response.data['tree'] as List) {
+      if (item['type']=='blob' && item['sha'] is String && item['path'].toString().startsWith('images/')) {
+        photoHashes[item['path'].toString()]=item['sha'];
+      }
+    }
     return (response.data['tree'] as List)
         .where(
           (e) =>

@@ -16,7 +16,7 @@ import '../services/trips_parser.dart';
 import '../services/trip_date_utils.dart';
 import '../services/draft_store.dart';
 import '../models/homepage_config.dart';
-import '../models/trip_card_settings.dart';
+import '../widgets/photo_library.dart';
 import '../widgets/manager_navigation.dart';
 
 class ManagerToolsScreen extends StatefulWidget {
@@ -47,9 +47,8 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
   List<Map<String, dynamic>>? commits;
   List<WorkflowRunResult> recentRuns = [];
   Map<String, dynamic>? homepage;
-  String search = '', filter = '', error = '';
+  String filter = '', error = '';
   bool busy = false;
-  String? coverFilter;
   @override
   void initState() {
     super.initState();
@@ -662,153 +661,10 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
     return 'Selected for Upcoming Batches · ${trip['featured'] == true ? 'Featured on homepage' : 'Not featured'}';
   }
 
-  List<Widget> _library(TripsProvider p) {
-    final settings = service.settings, scope = DraftStore.scope(settings);
-    final metadata =
-        DraftStore.read(scope, 'photo-tags')?['data'] as Map? ?? {};
-    final all = <String>{
-      for (final name in photos ?? []) name,
-      for (final t in p.trips) ...[
-        if (t['image'] is String) t['image'] as String,
-        if (t['cardImage'] is String) t['cardImage'] as String,
-        for (final field in TripCardSettings.deviceCovers.keys)
-          if (t[field] is String) t[field] as String,
-        ...(t['galleryImages'] as List? ?? []).cast<String>(),
-      ],
-      if (homepage != null)
-        (homepage!['hero'] as Map)['backgroundImage'].toString(),
-    }.toList()..sort();
-    final shown = all
-        .where((path) {
-          final field = coverFilter;
-          if (field == null) return true;
-          final folder = TripCardSettings.deviceCovers[field]!.$2;
-          return path.startsWith('images/device-covers/$folder/') ||
-              p.trips.any((trip) => trip[field] == path);
-        })
-        .where(
-          (path) =>
-              ('$path ${metadata[path] ?? ''} ${p.trips.where((t) => _uses(t, path)).map((t) => t['title']).join(' ')}')
-                  .toLowerCase()
-                  .contains(search.toLowerCase()),
-        )
-        .toList();
-    return [
-      const Text(
-        'Reuse originals. Tags are saved on this device; choosing a photo changes only the current draft.',
-      ),
-      TextField(
-        decoration: const InputDecoration(
-          labelText: 'Find a photo by name, destination or tag',
-        ),
-        onChanged: (v) => setState(() => search = v),
-      ),
-      Wrap(
-        spacing: 8,
-        children: [
-          ChoiceChip(
-            label: const Text('All photos'),
-            selected: coverFilter == null,
-            onSelected: (_) => setState(() => coverFilter = null),
-          ),
-          for (final entry in TripCardSettings.deviceCovers.entries)
-            ChoiceChip(
-              label: Text(entry.value.$1),
-              selected: coverFilter == entry.key,
-              onSelected: (_) => setState(() => coverFilter = entry.key),
-            ),
-        ],
-      ),
-      if (coverFilter case final field?)
-        Text(
-          'Suggested crop: ${TripCardSettings.deviceCovers[field]!.$3} × '
-          '${TripCardSettings.deviceCovers[field]!.$4} px',
-        ),
-      if (shown.isEmpty)
-        const ListTile(
-          title: Text(
-            'No photos match. Upload a photo from the trip or homepage editor.',
-          ),
-        ),
-      for (final path in shown)
-        Card(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Image.network(
-                  path.startsWith('https://')
-                      ? path
-                      : 'https://raw.githubusercontent.com/${settings.repositoryOwner}/${settings.repositoryName}/${settings.branch}/$path',
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) =>
-                      const Center(child: Icon(Icons.broken_image_outlined)),
-                ),
-              ),
-              ListTile(
-                title: Text(path.split('/').last),
-                subtitle: Text(
-                  'Tags: ${metadata[path] ?? 'none'}\nUsed by: ${[...p.trips.where((t) => _uses(t, path)).map((t) => t['title']), if (homepage != null && jsonEncode(homepage).contains(path)) 'Homepage'].join(', ')}',
-                ),
-                trailing: widget.choosePhoto
-                    ? IconButton(
-                        tooltip: 'Use this photo',
-                        icon: const Icon(Icons.check_circle),
-                        onPressed: () => Navigator.pop(context, path),
-                      )
-                    : null,
-              ),
-              TextButton(
-                onPressed: () async {
-                  final controller = TextEditingController(
-                    text: metadata[path]?.toString() ?? '',
-                  );
-                  final value = await showDialog<String>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('Destination tags'),
-                      content: TextField(
-                        controller: controller,
-                        decoration: const InputDecoration(
-                          labelText: 'Tags, separated by commas',
-                        ),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text('Cancel'),
-                        ),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(ctx, controller.text),
-                          child: const Text('Save tags'),
-                        ),
-                      ],
-                    ),
-                  );
-                  controller.dispose();
-                  if (value != null) {
-                    await DraftStore.write(scope, 'photo-tags', {
-                      ...metadata,
-                      path: value,
-                    });
-                    if (mounted) setState(() {});
-                  }
-                },
-                child: const Text('Edit tags'),
-              ),
-            ],
-          ),
-        ),
-    ];
-  }
-
-  bool _uses(Map trip, String photo) => [
-    for (final field in TripCardSettings.deviceCovers.keys) trip[field],
-    trip['image'],
-    trip['cardImage'],
-    ...(trip['galleryImages'] as List? ?? []),
-  ].contains(photo);
+  List<Widget> _library(TripsProvider p) => [
+    PhotoLibrary(files: photos??const [],home:homepage,provider:p,service:service,
+      picker:widget.choosePhoto,complete:!busy&&error.isEmpty&&photos!=null&&homepage!=null&&p.hasCompleteRemoteSnapshot),
+  ];
   List<Widget> _history(TripsProvider p) {
     final records = DraftStore.history(p.draftScope, 'workspace');
     final saved = DraftStore.read(p.draftScope, 'workspace');

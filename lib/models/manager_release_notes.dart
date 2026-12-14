@@ -1,4 +1,10 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.77.0+99': [
+    'Upload multiple public photos and retry failed uploads from the library.',
+    'Find photo placements, duplicates and unused candidates. Tag or hide multiple photos locally.',
+    'Replace photos in selected trip drafts and restore previous placements from photo history.',
+    'Crop a library photo, zoom in or adjust an existing device cover before saving.',
+  ],
   '1.76.0+98': [
     'Select trips, compare edits and restore a draft from Review & publish.',
     'See the publishing mode, elapsed time and retry failed steps for the latest version.',
