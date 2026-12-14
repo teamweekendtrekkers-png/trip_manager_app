@@ -656,6 +656,10 @@ class ManagerGuideButton extends StatelessWidget {
             ManagerDestination.departureManagement,
             null,
           ),
+          ('Bulk prices','Home → Update multiple trips → Bulk prices',ManagerDestination.dashboard,'bulk-fares'),
+          ('Bulk date edit','Home → Update multiple trips → Bulk date edit',ManagerDestination.dashboard,'bulk-dates'),
+          ('Activate or deactivate trips','Home → Update multiple trips → Visibility',ManagerDestination.dashboard,'bulk-visibility'),
+          ('Set fares across trips on one day','Manage departures → Departure calendar → Edit fares',ManagerDestination.departureManagement,'calendar-fares'),
         ],
         'Traveller check-in': [
           (

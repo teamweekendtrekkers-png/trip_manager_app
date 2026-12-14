@@ -1,4 +1,5 @@
 import '../services/trip_date_utils.dart';
+import '../services/trip_batch.dart';
 import 'dart:async';
 import '../services/draft_store.dart';
 import '../services/workspace_changes.dart';
@@ -926,6 +927,10 @@ class TripsProvider extends ChangeNotifier {
         else
           {
             ...trip,
+            if(remove && trip['departurePricing'] is Map)
+              'departurePricing': Map<String,dynamic>.from(trip['departurePricing'])..removeWhere((key,_)=>ranges.containsKey(key)),
+            if(remove)for(final field in ['closedDepartures','confirmedDepartures','soldOutDepartures'])
+              if(trip[field] is List)field:[for(final key in trip[field])if(!ranges.containsKey(key))key],
             'availableDates': [
               for (final date in (trip['availableDates'] as List? ?? []))
                 if (!remove || !ranges.containsKey(TripDateUtils.parse(date.toString())?.key))
@@ -939,11 +944,28 @@ class TripsProvider extends ChangeNotifier {
             ],
           },
     ];
+    _remember(ids);
     _hasUnsavedChanges = true;
     notifyListeners();
   }
 
-  String? duplicateTrip(String id) {
+  void applyReviewedTrips(Map<String,Map<String,dynamic>> updates){
+    if(_isLoading || updates.isEmpty || updates.entries.any((e)=>e.value['id']!=e.key || _trips.where((t)=>t['id']==e.key).length!=1))throw StateError('Review the selected trips again.');
+    _checkpoint();
+    _trips=[for(final trip in _trips)updates[trip['id']]??trip];
+    _hasUnsavedChanges=true;
+    _remember(updates.keys);
+    notifyListeners();
+  }
+
+  List<String> get recentIds => (DraftStore.read(draftScope,'recent-edits')?['data']?['ids'] as List? ?? []).whereType<String>().toList();
+  void _remember(Iterable<String> ids){
+    if(!DraftStore.available)return;
+    final items={...ids,...recentIds}.take(8).toList();
+    unawaited(DraftStore.write(draftScope,'recent-edits',{'ids':items}).catchError((Object _){}));
+  }
+
+  String? duplicateTrip(String id,{Set<String>? groups}) {
     if (_isLoading) return null;
     final original = getTripById(id);
     if (original == null) return null;
@@ -956,6 +978,15 @@ class TripsProvider extends ChangeNotifier {
       ..['featured'] = false
       ..['isActive'] = false
       ..['availableDates'] = <String>[];
+    copy['name']=copy['title'];
+    copy.remove('cardTitle');
+    copy.remove('isBestseller');
+    copy.remove('departurePricing');
+    if(groups!=null){
+      for(final group in TripBatch.optionalGroups.entries){
+        if(!groups.contains(group.key))for(final field in group.value){copy.remove(field);}
+      }
+    }
     copy.remove('previousSlugs');
     copy.remove('date');
     copy.remove('closedDepartures');
@@ -977,6 +1008,7 @@ class TripsProvider extends ChangeNotifier {
     }
     _checkpoint();
     _trips.add(trip);
+    if(newId!=null)_remember([newId]);
     if (newId != null) _intentionalDeletedIds.remove(newId);
     _hasUnsavedChanges = true;
     notifyListeners();
@@ -988,6 +1020,7 @@ class TripsProvider extends ChangeNotifier {
     if (index >= 0 && index < _trips.length) {
       _checkpoint();
       _trips[index] = trip;
+      if(trip['id'] is String)_remember([trip['id'] as String]);
       _hasUnsavedChanges = true;
       notifyListeners();
     }

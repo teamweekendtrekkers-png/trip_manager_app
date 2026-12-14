@@ -1,4 +1,6 @@
 import '../widgets/manager_page_layout.dart';
+import '../widgets/manager_shortcuts.dart';
+import '../widgets/batch_editor.dart';
 import '../services/trip_attention.dart';
 import '../services/booking_review_filter.dart';
 import 'booking_review_screen.dart';
@@ -155,7 +157,7 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
       Card(
         color: colors.primaryContainer,
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -168,7 +170,8 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Manage trips, prepare departures and review bookings.',
+                p.isLoading ? 'Loading trip details…' :
+                    '${p.tripCount} trips · ${upcoming.fold<int>(0,(n,b)=>n+b.trips.length)} bookable departures · ${p.changes.length} edited',
                 style: TextStyle(color: colors.onPrimaryContainer),
               ),
             ],
@@ -201,6 +204,20 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
         ),
       ),
       const SizedBox(height: 12),
+      ManagerShortcuts(key:ValueKey(p.draftScope),trips:p,go:go,edit:(id){
+        final index=p.getTripIndexById(id);
+        if(index==null)return;
+        Navigator.push(context,MaterialPageRoute(builder:(_)=>TripEditScreen(trip:p.trips[index],index:index,initialSection:TripEditorSection.basics)));
+      }),
+      const SizedBox(height:12),
+      _dashboardHeading('Update multiple trips'),
+      Wrap(spacing:8,runSpacing:6,children:[
+        FilledButton.tonalIcon(onPressed:p.isLoading?null:()=>editBatch(context,p),icon:const Icon(Icons.currency_rupee),label:const Text('Bulk prices')),
+        FilledButton.tonalIcon(onPressed:p.isLoading?null:()=>bulkDates(context,p),icon:const Icon(Icons.date_range),label:const Text('Bulk date edit')),
+        FilledButton.tonalIcon(onPressed:p.isLoading?null:()=>editBatch(context,p,visibility:true),icon:const Icon(Icons.visibility_outlined),label:const Text('Visibility')),
+        OutlinedButton.icon(onPressed:()=>go(ManagerDestination.departureManagement),icon:const Icon(Icons.calendar_month_outlined),label:const Text('Departure calendar')),
+      ]),
+      const SizedBox(height:16),
       _dashboardHeading('Needs attention'),
       ManagerCardGrid(
         minWidth: 200,
@@ -488,11 +505,6 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
       Wrap(
         spacing: 8,
         children: [
-          FilledButton.icon(
-            onPressed: p.isLoading ? null : () => bulkDates(context, p),
-            icon: const Icon(Icons.edit_calendar),
-            label: const Text('Bulk date edit'),
-          ),
           OutlinedButton(
             onPressed: () => go(ManagerDestination.homepage),
             child: const Text('Homepage selections'),
@@ -919,6 +931,11 @@ Future<void> bulkDates(BuildContext context, TripsProvider provider) async {
                   ],
                 ),
                 Text('${ranges.length} date range(s) selected'),
+                if(remove)const Text('Removing dates also clears their special fares and availability settings.'),
+                Wrap(children:[
+                  TextButton(onPressed:()=>set(()=>chosen.addAll(provider.trips.where((t)=>t['isActive']!=false).map((t)=>t['id'].toString()))),child:const Text('Select active')),
+                  TextButton(onPressed:()=>set(chosen.clear),child:const Text('Clear trips')),
+                ]),
                 for (final trip in provider.trips)
                   CheckboxListTile(
                     title: Text(

@@ -10,6 +10,7 @@ import '../services/trip_date_utils.dart';
 import '../services/departure_status.dart';
 import '../widgets/departure_tools.dart';
 import '../widgets/departure_calendar.dart';
+import '../widgets/batch_editor.dart';
 import 'manager_tools_screen.dart' show bulkDates;
 
 class DepartureManagementScreen extends StatefulWidget {
@@ -419,10 +420,15 @@ class _DepartureManagementScreenState extends State<DepartureManagementScreen> {
               ExpansionTile(
                 initiallyExpanded: true,
                 title: const Text('Departure calendar'),
-                subtitle: const Text('Browse by date and update availability'),
+                subtitle: const Text('Tap a date for fares or a trip to edit departures'),
                 children: [
                   DepartureCalendar(
                     trips: provider.trips,
+                    onFares:(day)=>editBatch(context,provider,day:day),
+                    onOpen:(id){
+                      final trip=provider.getTripById(id);
+                      if(trip!=null)_editSelectedDepartures(provider,trip);
+                    },
                     enabled: !provider.isLoading,
                     onStatus: (id, key, status) async {
                       final index = provider.getTripIndexById(id);

@@ -8,11 +8,15 @@ class DepartureCalendar extends StatefulWidget {
     super.key,
     required this.trips,
     required this.onStatus,
+    this.onFares,
+    this.onOpen,
     this.referenceDate,
     this.enabled = true,
   });
   final List<Map<String, dynamic>> trips;
   final void Function(String tripId, String key, String status) onStatus;
+  final ValueChanged<DateTime>? onFares;
+  final ValueChanged<String>? onOpen;
   final DateTime? referenceDate;
   final bool enabled;
   @override
@@ -196,10 +200,13 @@ class _DepartureCalendarState extends State<DepartureCalendar> {
                   'No departures this month. Browse another month or use Bulk date edit to add dates.',
                 ),
               ),
+            if(selected!=null&&widget.onFares!=null)
+              OutlinedButton.icon(onPressed:widget.enabled?()=>widget.onFares!(selected):null,icon:const Icon(Icons.currency_rupee),label:Text('Edit fares · ${localizations.formatMediumDate(selected)}')),
             for (final item in visible.where(
               (item) => item.range.start == selected,
             ))
               ListTile(
+                onTap:widget.enabled&&widget.onOpen!=null?()=>widget.onOpen!(item.trip['id'].toString()):null,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                 title: Text(
                   item.trip['title']?.toString() ?? item.trip['id'].toString(),

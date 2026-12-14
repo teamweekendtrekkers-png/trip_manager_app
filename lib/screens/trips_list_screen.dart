@@ -10,6 +10,7 @@ import 'manager_tools_screen.dart';
 import '../widgets/change_review.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../widgets/batch_editor.dart';
 import 'commerce_settings_screen.dart';
 import 'booking_review_screen.dart';
 import 'analytics_screen.dart';
@@ -284,6 +285,12 @@ class _TripsListScreenState extends State<TripsListScreen> {
       });
       _searchFocusNode.unfocus();
       FocusManager.instance.primaryFocus?.unfocus();
+      if (destination == ManagerDestination.dashboard && section != null) {
+        final trips=context.read<TripsProvider>();
+        if(trips.isLoading)return;
+        if(section=='bulk-dates')await bulkDates(context,trips);
+        if(section=='bulk-fares'||section=='bulk-visibility')await editBatch(context,trips,visibility:section=='bulk-visibility');
+      }
       if (destination == ManagerDestination.trips && section != null) {
         await _openGuideTripSection(section);
       }
@@ -1448,10 +1455,9 @@ class _TripsListScreenState extends State<TripsListScreen> {
                                                       ),
                                                   draftChanged: provider.changes
                                                       .containsKey(tripId),
-                                                  onDuplicate: () {
-                                                    final id = provider
-                                                        .duplicateTrip(tripId);
-                                                    if (id != null)
+                                                  onDuplicate: () async {
+                                                    final id = await duplicateOptions(context,provider,tripId);
+                                                    if (mounted && id != null)
                                                       _editTrip(id);
                                                   },
                                                 ),

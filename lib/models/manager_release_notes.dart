@@ -1,4 +1,10 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.78.0+100': [
+    'Pin favourite tools on Home and reopen recently edited trips.',
+    'Review bulk standard fare and visibility changes before updating drafts.',
+    'Edit fares across trips on one departure day, or tap a calendar trip to manage its departures.',
+    'Choose which sections to include when duplicating a trip.',
+  ],
   '1.77.0+99': [
     'Upload multiple public photos and retry failed uploads from the library.',
     'Find photo placements, duplicates and unused candidates. Tag or hide multiple photos locally.',
