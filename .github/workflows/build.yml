@@ -92,8 +92,9 @@ jobs:
           flutter --version
       - name: Install dependencies
         run: flutter pub get
+      # Flutter must regenerate the release plugin list without integration_test.
       - name: Build Android APK
-        run: flutter build apk --release --no-pub
+        run: flutter build apk --release
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
@@ -102,7 +103,7 @@ jobs:
           if-no-files-found: error
           retention-days: 90
       - name: Build Android App Bundle
-        run: flutter build appbundle --release --no-pub
+        run: flutter build appbundle --release
       - name: Upload Android App Bundle
         uses: actions/upload-artifact@v4
         with:
@@ -138,7 +139,7 @@ jobs:
       - name: Test Windows text input
         run: flutter test --no-pub test/windows_editing_test.dart
       - name: Build Windows desktop app
-        run: flutter build windows --release --no-pub
+        run: flutter build windows --release
       - name: Package Windows desktop app
         shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath build/trip-manager-windows-x64.zip
