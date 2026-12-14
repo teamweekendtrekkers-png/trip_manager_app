@@ -28,6 +28,16 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   int days = 30;
   bool hourlySubmissions = false;
   bool comparePreviousStep = false;
+  static const stages = [
+    ('views','dates','View → Date'),
+    ('dates','checkouts','Date → Checkout'),
+    ('checkouts','payment','Checkout → UPI'),
+    ('payment','submissions','UPI → Submission'),
+    ('views','submissions','View → Submission'),
+  ];
+  int stage = 0;
+  bool byRate = false;
+  bool largeSamples = false;
   bool bookableOnly = false;
   int? hourlyWeekday;
   _ReportView view = _ReportView.overview;
@@ -366,39 +376,73 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final catalogue = {
       for (final entry in widget.catalogue) entry['id']?.toString(): entry,
     };
+    final (start, end, _) = stages[stage];
+    int base(Map row) => number(row[start]);
+    int lost(Map row) => base(row) - number(row[end]);
+    bool usable(Map row) => row[start] is num && row[end] is num &&
+        base(row) > 0 && number(row[end]) >= 0 && lost(row) >= 0;
+    double score(Map row) => !usable(row) ? -1 :
+        byRate ? lost(row) / base(row) : lost(row).toDouble();
     final trips = rows('trips').where((row) {
+      if (largeSamples && (!usable(row) || base(row) < 20)) return false;
       if (!bookableOnly) return true;
       final entry = catalogue[row['trip_id']?.toString()];
       return entry != null && entry['isActive'] != false &&
           TripDateUtils.getUpcomingDateRanges(entry).isNotEmpty;
     }).toList()
       ..sort((a, b) {
-        int lost(Map<String, dynamic> row) =>
-            number(row['views']) - number(row['dates'] ?? row['checkouts']);
-        final byDrop = lost(b).compareTo(lost(a));
-        return byDrop == 0
-            ? number(b['views']).compareTo(number(a['views']))
-            : byDrop;
+        final byDrop = score(b).compareTo(score(a));
+        return byDrop == 0 ? base(b).compareTo(base(a)) : byDrop;
       });
 
     return section('Booking funnel by trip', [
-      if (catalogue.isNotEmpty)
+      const Text('Compare drop-offs'),
+      Wrap(spacing: 6, children: [
+        for (var i = 0; i < stages.length; i++)
+          ChoiceChip(label: Text(stages[i].$3), selected: stage == i,
+            onSelected: (_) => setState(() => stage = i)),
+      ]),
+      Wrap(spacing: 6, children: [
+        FilterChip(label: const Text('Rank by %'), selected: byRate,
+          onSelected: (v) => setState(() => byRate = v)),
+        FilterChip(label: const Text('20+ at start'), selected: largeSamples,
+          onSelected: (v) => setState(() => largeSamples = v)),
+        if (catalogue.isNotEmpty)
         FilterChip(
           key: const Key('analytics-bookable-now'),
           label: const Text('Bookable now'),
           selected: bookableOnly,
           onSelected: (value) => setState(() => bookableOnly = value),
         ),
+      ]),
       if (bookableOnly)
         const Text('Uses the loaded website schedule. Past counts include all views in your selected period.'),
-      const Text('Sorted by journeys that stopped before choosing a date. Older reports use checkout counts when date counts are unavailable.'),
+      Text('Highest drop-off ${byRate ? "percentage" : "count"} first · ${trips.length} trips'),
+      const Text('Small samples have fewer than 20 journeys at the start of this step.'),
+      if (trips.any(usable))
+        Builder(builder: (_) {
+          final eligible = trips.where(usable);
+          final total = eligible.fold<int>(0, (n, row) => n + base(row));
+          final stopped = eligible.fold<int>(0, (n, row) => n + lost(row));
+          return Padding(padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text('${total - stopped} of $total continued (${percent(total - stopped, total)}) · $stopped stopped',
+              style: Theme.of(context).textTheme.titleSmall));
+        }),
       for (final row in trips)
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text((catalogue[row['trip_id']]?['title'] ??
               catalogue[row['trip_id']]?['name'] ??
               row['trip_id'].toString().replaceAll('-', ' ')).toString()),
-          subtitle: Text([
+          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (usable(row)) ...[
+              Text('${lost(row)} of ${base(row)} stopped (${percent(lost(row), base(row))})${base(row) < 20 ? " · Small sample" : ""}',
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+              Padding(padding: const EdgeInsets.symmetric(vertical: 5),
+                child: LinearProgressIndicator(value: lost(row) / base(row),
+                  color: Theme.of(context).colorScheme.error)),
+            ] else Text(row[start] == 0 ? 'No journeys at this step' : 'Step data unavailable'),
+            Text([
             "${number(row['views'])} viewed",
             if (row['dates'] != null)
               "${number(row['dates'])} chose a date",
@@ -407,6 +451,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               "${number(row['payment'])} reached UPI",
             "${number(row['submissions'])} submitted payment details",
           ].join(' · ')),
+          ]),
           trailing: const Icon(Icons.chevron_right),
           onTap: busy ? null : () {
             setState(() {
@@ -486,12 +531,21 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       'Submitted payment details' => (_ReportView.checkout, 'Open checkout analysis'),
       _ => (_ReportView.trips, 'Compare trips'),
     };
+    final target = const ['Selected a date', 'Opened checkout',
+      'Reached UPI payment', 'Submitted payment details'].indexOf(funnel[next]['label'].toString());
     return section('Largest drop-off', [
       Text('${funnel[next - 1]['label']} → ${funnel[next]['label']}'),
       Text(
         '$gap of $previous journeys did not reach the next step (${percent(gap, previous)}).',
       ),
       if (suggestion != null) Text(suggestion),
+      if (target >= 0 && rows('trips').any((r) => r[stages[target].$1] is num && r[stages[target].$2] is num))
+        TextButton.icon(icon: const Icon(Icons.sort), label: const Text('Show affected trips'),
+          onPressed: () => setState(() {
+            view = _ReportView.trips;
+            stage = target;
+            byRate = largeSamples = bookableOnly = false;
+          })),
       Align(
         alignment: Alignment.centerLeft,
         child: OutlinedButton(
@@ -991,7 +1045,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 if (trip.isNotEmpty ||
                     device.isNotEmpty ||
                     custom != null ||
-                    days != 30 || bookableOnly)
+                    days != 30 || bookableOnly || byRate || largeSamples || stage != 0)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
@@ -1001,7 +1055,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                               setState(() {
                                 trip = '';
                                 device = '';
-                                bookableOnly = false;
+                                stage = 0;
+                                byRate = largeSamples = bookableOnly = false;
                                 custom = null;
                                 days = 30;
                               });
@@ -1131,6 +1186,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(row['source'].toString()),
+                          trailing: Text(percent(number(row['submissions']), number(row['sessions']))),
                           subtitle: Text(
                             '${row['sessions']} sessions · ${row['submissions']} submitted payment details',
                           ),
@@ -1144,6 +1200,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(row['device'].toString()),
+                          trailing: Text(percent(number(row['submissions']), number(row['sessions']))),
                           subtitle: Text(
                             '${row['sessions']} sessions · ${row['submissions']} submissions',
                           ),

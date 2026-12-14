@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.79.0+101': [
+    'Jump from the largest drop-off to affected trips in Customer journey.',
+    'Rank trips by drop-off count or percentage and filter small samples.',
+    'Compare payment submission rates by traffic source and device.',
+  ],
   '1.78.0+100': [
     'Pin favourite tools on Home and reopen recently edited trips.',
     'Review bulk standard fare and visibility changes before updating drafts.',

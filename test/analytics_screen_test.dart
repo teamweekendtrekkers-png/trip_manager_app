@@ -11,6 +11,7 @@ import 'booking_review_service_test.dart' show BookingConfig;
 class FakeAnalytics extends BookingReviewService {
   FakeAnalytics() : super(BookingConfig());
   bool fail = false;
+  bool detailed = false;
   String selectedTrip = '', selectedDevice = '', selectedStart = '', selectedEnd = '';
   @override bool get signedIn => true;
   @override Future<Map<String, dynamic>> analytics({required String start, required String end, String trip = '', String device = ''}) async {
@@ -24,7 +25,10 @@ class FakeAnalytics extends BookingReviewService {
         {'label':'Opened checkout','count':40}, {'label':'Reached UPI payment','count':30},
         {'label':'Submitted payment details','count':12},
       ],
-      'trips':[{'trip_id':'kannur-theyyam','views':50,'checkouts':30,'submissions':10}],
+      'trips':detailed ? [
+        {'trip_id':'coorg','views':40,'dates':20,'checkouts':17,'payment':10,'submissions':4},
+        {'trip_id':'kannur-theyyam','views':10,'dates':1,'checkouts':0,'payment':0,'submissions':0},
+      ] : [{'trip_id':'kannur-theyyam','views':50,'checkouts':30,'submissions':10}],
       'departure_opportunities': [
         {'trip_id': 'kannur-theyyam', 'day': '2026-12-25', 'device': 'mobile',
          'selected': 10, 'checkout': 4, 'dropped': 6},
@@ -143,5 +147,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Compare departures'), findsOneWidget);
     expect(find.textContaining('10 selected · 4 opened checkout'), findsOneWidget);
+  });
+
+  testWidgets('drill down, rank by rate and exclude small samples', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(home: AnalyticsScreen(service: FakeAnalytics()..detailed = true)));
+    await tester.pumpAndSettle();
+    Future<void> tap(String label) async {
+      final item = find.text(label);
+      await tester.ensureVisible(item);
+      await tester.pumpAndSettle();
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+    }
+    await tester.scrollUntilVisible(find.text('Show affected trips'), 180, scrollable: find.byType(Scrollable).first);
+    await tap('Show affected trips');
+    expect(find.textContaining('21 of 50 continued'), findsOneWidget);
+    final big = find.textContaining('20 of 40 stopped');
+    final small = find.textContaining('9 of 10 stopped');
+    expect(tester.getTopLeft(big).dy, lessThan(tester.getTopLeft(small).dy));
+    await tap('Rank by %');
+    expect(tester.getTopLeft(small).dy, lessThan(tester.getTopLeft(big).dy));
+    await tap('20+ at start');
+    expect(small, findsNothing);
+    await tap('Date → Checkout');
+    expect(find.textContaining('3 of 20 stopped'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
