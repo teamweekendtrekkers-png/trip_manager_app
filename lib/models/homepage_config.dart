@@ -140,10 +140,15 @@ class HomepageConfig {
       };
     }
 
+    if (decoded.containsKey('exploreDefaultSort') &&
+        !const ['next', 'manager'].contains(decoded['exploreDefaultSort'])) {
+      throw const FormatException('Unsupported homepage trip sort.');
+    }
     final rawHero = decoded['hero'];
     final data = fill(
       {
         ...defaults,
+        if (decoded.containsKey('exploreDefaultSort')) 'exploreDefaultSort': 'next',
         if (rawHero is Map)
           'hero': {
             ...(defaults['hero'] as Map<String, dynamic>),

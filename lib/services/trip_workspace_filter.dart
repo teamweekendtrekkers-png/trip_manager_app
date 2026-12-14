@@ -15,6 +15,24 @@ enum TripWorkspaceSort {
   final String label;
 }
 
+bool _hiddenOnHomepage(Map<String, dynamic> trip, DateTime now) =>
+    TripDateUtils.getUpcomingDateRanges(
+      {...trip, 'closedDepartures': const [], 'soldOutDepartures': const []},
+      referenceDate: now,
+    ).isEmpty;
+
+List<String>? movedExploreOrder(List<Map<String, dynamic>> trips,
+    List<String> existing, int from, int to, {required bool hideComingSoon}) {
+  final now = DateTime.now();
+  if (hideComingSoon && _hiddenOnHomepage(trips[from], now) !=
+      _hiddenOnHomepage(trips[to], now)) return null;
+  final ids = trips.map((t) => t['id'] as String).toList();
+  final order = {...existing, ...ids}.toList();
+  order.remove(ids[from]);
+  order.insert(order.indexOf(ids[to]) + (from < to ? 1 : 0), ids[from]);
+  return order;
+}
+
 List<Map<String, dynamic>> sortTripWorkspace(
   List<Map<String, dynamic>> trips,
   TripWorkspaceSort sort, {
@@ -32,10 +50,7 @@ List<Map<String, dynamic>> sortTripWorkspace(
     // editable below the public cards without changing the stored order.
     final ranked = trips.asMap().entries.map((entry) {
       final trip = entry.value;
-      final hidden = hideComingSoon && TripDateUtils.getUpcomingDateRanges(
-        {...trip, 'closedDepartures': const [], 'soldOutDepartures': const []},
-        referenceDate: now,
-      ).isEmpty;
+      final hidden = hideComingSoon && _hiddenOnHomepage(trip, now);
       return (entry: entry, rank: (rank[trip['id']] ?? exploreOrder.length)
           + (hidden ? exploreOrder.length + 1 : 0));
     }).toList()..sort((a, b) {

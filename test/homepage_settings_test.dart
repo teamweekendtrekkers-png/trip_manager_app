@@ -621,6 +621,17 @@ void main() {
       expect(find.text('Homepage settings published.'), findsOneWidget);
     },
   );
+  testWidgets('Trip order publishes homepage default and preserves custom order', (tester) async {
+    final github = await openEditor(tester);
+    await tapKey(tester, 'homepage-group-Trip order');
+    await tapKey(tester, 'explore-default-next');
+    await tester.tap(find.text('Recommended').last);
+    await tester.pumpAndSettle();
+    await publish(tester);
+    final saved = HomepageConfig.parse(github.calls.single.values.single).toJson();
+    expect(saved['exploreDefaultSort'], 'manager');
+    expect(saved['tripDisplayOrder'], config().toJson()['tripDisplayOrder']);
+  });
   testWidgets('Appearance publishes animation setting without unrelated hero edits', (tester) async {
     final github = await openEditor(tester);
     await showKey(tester, 'homepage-hero-title');

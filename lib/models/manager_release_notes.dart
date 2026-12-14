@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.82.0+104': [
+    'Choose Next departure or Recommended as the homepage default under Trip order.',
+    'Drag trips in Recommended to review and publish a new homepage order.',
+    'Recommended in Trips follows Explore Destinations, with hidden trips last.',
+  ],
   '1.81.0+103': [
     'Recommended follows the homepage Explore Destinations order in Trips.',
     'Hidden trips stay editable below the public trips. File order shows the original list.',

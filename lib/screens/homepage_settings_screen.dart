@@ -314,7 +314,10 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
       'Pages' => ['pages'],
       'Upcoming Batches' => ['upcomingBatches'],
       'Calendar' => ['calendarHolidays'],
-      'Trip order' => ['tripDisplayOrder'],
+      'Trip order' => [
+        'tripDisplayOrder',
+        if (_draft!.containsKey('exploreDefaultSort')) 'exploreDefaultSort',
+      ],
       'Destinations' || 'Trip discovery' => ['discovery'],
       'Destination slideshow' => ['destinationSlider'],
       'Footer' => ['footer'],
@@ -623,10 +626,28 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
   };
 
   Widget _tripOrderSection() {
-    final orders = _draft!['tripDisplayOrder'] as Map<String, dynamic>;
+    final defaultSort = _draft!['exploreDefaultSort'] as String? ?? 'next';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        DropdownButtonFormField<String>(
+          key: ValueKey('explore-default-$defaultSort'),
+          initialValue: defaultSort,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Homepage default sort'),
+          items: const [
+            DropdownMenuItem(value: 'next', child: Text('Next departure')),
+            DropdownMenuItem(value: 'manager', child: Text('Recommended')),
+          ],
+          onChanged: (value) {
+            if (value != null) setState(() => _draft!['exploreDefaultSort'] = value);
+          },
+        ),
+        const SizedBox(height: 8),
+        Text(defaultSort == 'manager'
+            ? 'Explore Destinations opens in the order you set under Explore Trips.'
+            : 'Explore Destinations opens with the nearest departures first.'),
+        const SizedBox(height: 12),
         const Text(
           'Set the recommended order for each list. New trips appear after your chosen order.',
         ),

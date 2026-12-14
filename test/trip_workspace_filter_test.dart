@@ -2,6 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:trip_manager_app/services/trip_workspace_filter.dart';
 
 void main() {
+  test('moving a recommendation preserves other IDs and source order', () {
+    final rows = <Map<String,dynamic>>[
+      for (final id in ['a','b','c']) {'id':id},
+    ];
+    expect(movedExploreOrder(rows,['a','outside','b'],2,0,hideComingSoon:false),
+      ['c','a','outside','b']);
+    expect(movedExploreOrder(rows,['a','b','c'],0,2,hideComingSoon:false),
+      ['b','c','a']);
+    expect(rows.first['id'],'a');
+  });
   test('Recommended matches Explore, keeping hidden trips and stable ties', () {
     final trips = <Map<String, dynamic>>[
       for (final id in ['hidden', 'new', 'cruise', 'closed', 'theyyam', 'other'])

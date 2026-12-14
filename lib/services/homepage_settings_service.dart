@@ -42,7 +42,7 @@ class HomepageSettingsService {
       if (_same(theirs, before) || _same(ours, theirs)) return ours;
       if (before is Map && ours is Map && theirs is Map) {
         return {
-          for (final key in before.keys)
+          for (final key in {...before.keys, if (field.isEmpty && (ours.containsKey('exploreDefaultSort') || theirs.containsKey('exploreDefaultSort'))) 'exploreDefaultSort'})
             key: combine(
               before[key],
               ours[key],
