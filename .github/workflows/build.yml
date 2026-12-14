@@ -3,9 +3,15 @@ name: Build Android & Windows Desktop
 on:
   push:
     branches: [main, master]
+    paths-ignore: ['**/*.md', 'docs/**']
   pull_request:
     branches: [main, master]
+    paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:
+
+concurrency:
+  group: manager-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -37,6 +43,7 @@ jobs:
         with:
           flutter-version: '3.38.5'
           channel: 'stable'
+          cache: true
       - name: Install dependencies
         run: flutter pub get
       - name: Run tests
@@ -67,26 +74,26 @@ jobs:
         uses: actions/checkout@v4
       # Gradle 8.14 cannot run on the runner's newer Java 25 runtime.
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.38.5'
           channel: 'stable'
+          cache: true
       - name: Select Android build JDK
         run: |
           flutter config --jdk-dir "$JAVA_HOME"
           java -version
-          flutter doctor --verbose
+          flutter --version
       - name: Install dependencies
         run: flutter pub get
       - name: Build Android APK
-        run: flutter build apk --release
-      - name: Build Android App Bundle
-        run: flutter build appbundle --release
+        run: flutter build apk --release --no-pub
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
@@ -94,6 +101,8 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 90
+      - name: Build Android App Bundle
+        run: flutter build appbundle --release --no-pub
       - name: Upload Android App Bundle
         uses: actions/upload-artifact@v4
         with:
@@ -123,12 +132,13 @@ jobs:
         with:
           flutter-version: '3.38.5'
           channel: 'stable'
+          cache: true
       - name: Install dependencies
         run: flutter pub get
       - name: Test Windows text input
-        run: flutter test test/windows_editing_test.dart
+        run: flutter test --no-pub test/windows_editing_test.dart
       - name: Build Windows desktop app
-        run: flutter build windows --release
+        run: flutter build windows --release --no-pub
       - name: Package Windows desktop app
         shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath build/trip-manager-windows-x64.zip

@@ -50,6 +50,40 @@ class _DeploymentStatusScreenState extends State<DeploymentStatusScreen>
   bool _notificationPermissionRequested = false;
   Future<void>? _notificationPermissionFuture;
   bool _pollInFlight = false;
+  String? _mode;
+  bool _retrying = false;
+  bool _readingMode = false;
+
+  Future<void> _readMode(int id) async {
+    if (_mode != null || _readingMode || widget.githubService != null) return;
+    _readingMode = true;
+    try {
+      final mode = await _createService().publicationMode(id);
+      if (mounted && mode != null) setState(() => _mode = mode);
+    } catch (_) {
+      // Missing job details should not interrupt commit status updates.
+    } finally {
+      _readingMode=false;
+    }
+  }
+
+  Future<void> _retry(int id) async {
+    if (_retrying || _trackedSha == null) return;
+    setState(()=>_retrying=true);
+    try {
+      await _createService().retryPublication(id,_trackedSha!);
+      if (!mounted) return;
+      setState(()=>_monitorState=const DeploymentMonitorState(phase:DeploymentPhase.queued));
+      await Future<void>.delayed(const Duration(seconds:4));
+      if(mounted) _beginCommitMonitoring();
+    } catch(e) {
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        e is StateError ? 'A newer change exists. Check the latest deployment.' :
+        'Retry unavailable. Open GitHub to check Actions permissions.')));
+    } finally {
+      if(mounted) setState(()=>_retrying=false);
+    }
+  }
   bool _isAppVisible = true;
   Animation<double>? _routeSecondaryAnimation;
 
@@ -231,6 +265,7 @@ class _DeploymentStatusScreenState extends State<DeploymentStatusScreen>
       });
       _syncPulseAnimation();
 
+      if (state.run?.id case final id?) unawaited(_readMode(id));
       if (_notificationGate.shouldNotify(state)) {
         unawaited(_notifyForCompletion(state));
       }
@@ -384,6 +419,18 @@ class _DeploymentStatusScreenState extends State<DeploymentStatusScreen>
             Text('Publishing receipt', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             Text(status),
+            if (_mode != null)
+              Text(run.isInProgress
+                ? (_mode=='Quick Publish' ? 'Quick Publish · about 1 min with cached photos' : 'Full Deployment · usually 5–10 min')
+                : _mode!),
+            if (!run.isInProgress && run.durationSecs != null)
+              Text('Elapsed: ${run.durationSecs! ~/ 60}m ${run.durationSecs! % 60}s'),
+            if (run.isFailure && run.id != null && _trackedSha != null)
+              OutlinedButton.icon(
+                onPressed: _retrying ? null : ()=>_retry(run.id!),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry failed steps'),
+              ),
             if (run.commitMessage case final message? when message.isNotEmpty)
               Text(message),
             if (_trackedSha case final commit?) SelectableText(commit),

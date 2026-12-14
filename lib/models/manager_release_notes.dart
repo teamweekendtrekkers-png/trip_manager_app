@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.76.0+98': [
+    'Select trips, compare edits and restore a draft from Review & publish.',
+    'See the publishing mode, elapsed time and retry failed steps for the latest version.',
+    'Send large trip photos to Cloudflare with smaller GitHub previews and automatic retries.',
+  ],
   '1.75.0+97': [
     'Search all check-ins by trip or traveller. Rename, close and reopen departure lists.',
     'See and change UPI accounts from Trips, with optional departure overrides.',

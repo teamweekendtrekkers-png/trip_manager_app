@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
+import 'manager_photo.dart';
 import 'package:dio/dio.dart';
 import '../models/app_settings.dart';
 
@@ -45,9 +47,27 @@ class ImageUploadService {
   }) async {
     try {
       // Generate filename
-      final extension = imageFile.path.split('.').last.toLowerCase();
+      final bytes = await imageFile.readAsBytes();
+      var extension = imageFile.path.split('.').last.toLowerCase();
+      ManagerPhoto? photo;
+      if (settings.repositoryOwner == 'teamweekendtrekkers-png' &&
+          settings.repositoryName == 'teamweekendtrekkerwebsite' &&
+          settings.branch == 'main' &&
+          customFileName == null &&
+          !RegExp('payment|_qr', caseSensitive: false).hasMatch(tripId) &&
+          RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(tripId) &&
+          const {'jpg', 'jpeg', 'png'}.contains(extension)) {
+        try {
+          photo = await Isolate.run(() => ManagerPhoto.prepare(bytes));
+        } catch (_) {
+          // Unsupported encodings retain their original GitHub upload path.
+        }
+      }
+      if (photo != null) extension = 'jpg';
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final fileName = customFileName ?? 'img_$timestamp.$extension';
+      final fileName = photo == null
+          ? customFileName ?? 'img_$timestamp.$extension'
+          : 'r2-${photo.digest}.jpg';
 
       // Use different path for main images vs gallery images
       final String remotePath;
@@ -56,16 +76,16 @@ class ImageUploadService {
         remotePath = 'images/device-covers/$coverFolder/$tripId/$fileName';
         commitMessage = 'Upload device cover for $tripId';
       } else if (isMainImage) {
-        remotePath = 'images/trips/${tripId}_$timestamp.$extension';
+        remotePath = photo == null
+            ? 'images/trips/${tripId}_$timestamp.$extension'
+            : 'images/trips/${tripId}_$fileName';
         commitMessage = 'Update display image for $tripId via Trip Manager App';
       } else {
         remotePath = 'images/gallery/$tripId/$fileName';
         commitMessage = 'Add gallery image for $tripId via Trip Manager App';
       }
 
-      // Read file and encode to base64
-      final bytes = await imageFile.readAsBytes();
-      final base64Content = base64.encode(bytes);
+      final base64Content = base64.encode(photo?.preview ?? bytes);
 
       // Check if file exists (to get SHA for update)
       String? existingSha;
@@ -92,7 +112,43 @@ class ImageUploadService {
         data['sha'] = existingSha;
       }
 
-      await _dio.put('$_repoPath/contents/$remotePath', data: data);
+      if (photo == null || existingSha == null) {
+        await _dio.put('$_repoPath/contents/$remotePath', data: data);
+      }
+      if (photo != null) {
+        // Never reuse the GitHub client or its Authorization header.
+        final client = Dio(
+          BaseOptions(
+            connectTimeout: const Duration(seconds: 12),
+            sendTimeout: const Duration(seconds: 40),
+            receiveTimeout: const Duration(seconds: 20),
+            followRedirects: false,
+          ),
+        );
+        try {
+          for (var attempt = 0; attempt < 3; attempt++) {
+            try {
+              await client.put(
+                'https://twt-manager-photos.teamweekendtrekkers.workers.dev/$remotePath',
+                data: photo.large,
+                options: Options(contentType: 'image/jpeg'),
+              );
+              break;
+            } on DioException {
+              if (attempt == 2) {
+                return ImageUploadResult(
+                  success: false,
+                  error:
+                      'Preview saved. Cloudflare could not save the larger photo. Retry with the same image to resume.',
+                );
+              }
+              await Future<void>.delayed(Duration(seconds: 1 << attempt));
+            }
+          }
+        } finally {
+          client.close();
+        }
+      }
 
       return ImageUploadResult(
         success: true,

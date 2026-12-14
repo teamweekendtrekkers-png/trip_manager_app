@@ -1682,40 +1682,50 @@ class _TripsListScreenState extends State<TripsListScreen> {
                       const Text(
                         'Trip order changed: publish the complete workspace to preserve ordering.',
                       ),
-                    if (!provider.orderChanged)
-                      for (final entry in provider.changes.entries)
-                        CheckboxListTile(
-                          title: Text(
-                            provider
-                                    .getTripById(entry.key)?['title']
-                                    ?.toString() ??
-                                'Remove ${entry.key}',
+                    if (!provider.orderChanged && provider.changes.isNotEmpty)
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        children: [
+                          Text('${selected.length} of ${provider.changes.length} trips selected',
+                            style: Theme.of(ctx).textTheme.titleSmall),
+                          TextButton(
+                            onPressed: () => set(() {
+                              if (selected.length == provider.changes.length) {
+                                selected.clear();
+                              } else {
+                                selected.addAll(provider.changes.keys);
+                              }
+                            }),
+                            child: Text(selected.length == provider.changes.length ? 'Clear selection' : 'Select all'),
                           ),
-                          subtitle: Text(
-                            '${entry.value.length} changed fields',
-                          ),
-                          value: selected.contains(entry.key),
-                          onChanged: (v) => set(() {
-                            if (v == true)
-                              selected.add(entry.key);
-                            else
-                              selected.remove(entry.key);
-                          }),
-                        ),
+                        ],
+                      ),
                     for (final entry in provider.changes.entries)
-                      ExpansionTile(
-                        title: Text(entry.key),
-                        children: [ChangeReview(changes: entry.value)],
+                      Card.outlined(
+                        child: ExpansionTile(
+                          key: PageStorageKey('publish-${entry.key}'),
+                          tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+                          leading: provider.orderChanged ? null : Checkbox(
+                            semanticLabel: 'Publish ${entry.key}',
+                            value: selected.contains(entry.key),
+                            onChanged: (v) => set(() {
+                              if (v == true) {
+                                selected.add(entry.key);
+                              } else {
+                                selected.remove(entry.key);
+                              }
+                            }),
+                          ),
+                          title: Text(provider.getTripById(entry.key)?['title']?.toString() ?? 'Remove ${entry.key}'),
+                          subtitle: Text(entry.value.map((change) => change.label).join(' · '),maxLines:2,overflow:TextOverflow.ellipsis),
+                          children: [ChangeReview(changes: entry.value)],
+                        ),
                       ),
-                    Text(
-                      'Trips in this publication: ' +
-                          provider.tripCount.toString(),
-                    ),
-                    if (provider.intentionalDeletedIds.isNotEmpty)
-                      Text(
-                        'Trips to remove: ' +
-                            provider.intentionalDeletedIds.length.toString(),
-                      ),
+                    if (provider.intentionalDeletedIds.intersection(selected).isNotEmpty)
+                      Text('Trips to remove: ${provider.intentionalDeletedIds.intersection(selected).length}',
+                        style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
                     const SizedBox(height: 12),
                     // Info box explaining the process
                     Container(
@@ -1735,7 +1745,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Publish the workspace to GitHub, then wait for website deployment. Existing conflict checks stay enabled.',
+                              'Tap a trip to compare changes. Unselected edits stay in drafts. Quick Publish usually takes about a minute with cached photos. New images or code can take longer.',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Colors.blue[800],
@@ -1761,12 +1771,27 @@ class _TripsListScreenState extends State<TripsListScreen> {
             ),
           ),
           actions: [
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(context);
+                _openDestination(ManagerDestination.history);
+              },
+              icon: const Icon(Icons.history),
+              label: const Text('Restore a draft'),
+            ),
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('Cancel'),
             ),
             ElevatedButton.icon(
-              onPressed: () => Navigator.pop(context, controller.text),
+              onPressed: () {
+                if (!provider.orderChanged && provider.changes.isNotEmpty && selected.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Select at least one trip to publish.')));
+                  return;
+                }
+                Navigator.pop(context, controller.text);
+              },
               icon: const Icon(Icons.cloud_upload),
               label: const Text('Publish to website'),
             ),

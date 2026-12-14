@@ -32,6 +32,23 @@ class GitHubService {
   String get _repoPath =>
       '/repos/${settings.repositoryOwner}/${settings.repositoryName}';
 
+  Future<String?> publicationMode(int id) async {
+    final response = await _dio.get('$_repoPath/actions/runs/$id/jobs');
+    for (final job in response.data['jobs'] as List) {
+      if (job['conclusion'] == 'skipped') continue;
+      final name = job['name'];
+      if (name == 'Quick Publish' || name == 'Full Deployment') return name as String;
+      if (name == 'javascript-validation') return 'Full Deployment';
+    }
+    return null;
+  }
+
+  Future<void> retryPublication(int id,String sha) async {
+    final head = await _dio.get('$_repoPath/commits/${settings.branch}');
+    if (head.data['sha'] != sha) throw StateError('A newer version exists.');
+    await _dio.post('$_repoPath/actions/runs/$id/rerun-failed-jobs');
+  }
+
   /// Fetch the trips-data.js file content
   Future<GitHubFileResult> fetchTripsData() async {
     try {

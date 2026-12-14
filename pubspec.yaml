@@ -2,7 +2,7 @@ name: trip_manager_app
 description: "Trip Manager App for Team Weekend Trekkers - Manage trips from mobile"
 publish_to: 'none'
 
-version: 1.75.0+97
+version: 1.76.0+98
 
 environment:
   sdk: ^3.10.4
@@ -10,6 +10,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  crypto: ^3.0.7
+  image: ^4.3.0
   cupertino_icons: ^1.0.8
   package_info_plus: ^8.3.1
   
