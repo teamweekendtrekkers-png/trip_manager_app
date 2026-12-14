@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import '../widgets/departure_readiness.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +34,29 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
   final password = TextEditingController();
   final rosterSearch = TextEditingController();
   String? pickupFilter;
+  FollowUp task = FollowUp.all;
+  Timer? refresh;
+  DateTime? updated;
+  void _setAuto(bool enabled) {
+    refresh?.cancel();
+    refresh = enabled ? Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted || busy || !service.signedIn ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
+      _run(_loadList);
+    }) : null;
+  }
+  void _resetList() {
+    _setAuto(false);
+    task = FollowUp.all;
+    updated = null;
+    pickupFilter = null;
+    rosterSearch.clear();
+    rows = [];
+    stops = [];
+  }
   List<PickupDeparture> departures = [];
   List<Map<String, dynamic>> stops = [], rows = [];
   String? selected, error;
@@ -49,6 +74,7 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
 
   @override
   void dispose() {
+    refresh?.cancel();
     email.dispose();
     password.dispose();
     rosterSearch.dispose();
@@ -68,7 +94,13 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
     } catch (_) {
       if (mounted) setState(() => error = 'Could not load Pickup. Try again.');
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() {
+          busy = false;
+          if (error != null) _setAuto(false);
+          if (!service.signedIn) _resetList();
+        });
+      }
     }
   }
 
@@ -82,6 +114,7 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
     if (!mounted) return;
     final requested = selected ?? widget.initialDeparture;
     setState(() {
+      if (!result.any((d) => d.slug == selected)) _resetList();
       departures = result;
       selected = result.any((row) => row.slug == requested)
           ? requested
@@ -102,6 +135,10 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
         pickupFilter = null;
       }
       rows = checkIns;
+      updated = DateTime.now();
+      if (rows.isEmpty || (task == FollowUp.waiting && Readiness(rows).onBoard == null)) {
+        task = FollowUp.all;
+      }
     });
   }
 
@@ -499,8 +536,10 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
     final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
     final phoneSearch =
         digits.isNotEmpty && RegExp(r'^[+0-9 ()-]+$').hasMatch(query);
-    final filtering = query.isNotEmpty || pickupFilter != null;
+    final readiness = Readiness(rows);
+    final filtering = task != FollowUp.all || query.isNotEmpty || pickupFilter != null;
     final visibleRows = rows.where((row) {
+      if (!task.matches(row)) return false;
       if (pickupFilter != null && row['stop'] != pickupFilter) return false;
       if (query.isEmpty) return true;
       final names = [
@@ -717,11 +756,8 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                         ? null
                         : (value) {
                             setState(() {
+                              _resetList();
                               selected = value;
-                              pickupFilter = null;
-                              rosterSearch.clear();
-                              rows = [];
-                              stops = [];
                             });
                             _run(_loadList);
                           },
@@ -773,6 +809,15 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                       ),
                   ],
                 ),
+                if (selected != null && updated != null)
+                  DepartureReadiness(
+                    data: readiness,
+                    filter: task,
+                    onFilter: (value) => setState(() => task = value),
+                    auto: refresh != null,
+                    onAuto: (value) => setState(() => _setAuto(value)),
+                    updated: updated,
+                  ),
                 if (rows.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   TextField(
@@ -841,26 +886,10 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                     icon: const Icon(Icons.copy_outlined),
                     label: const Text('Copy handover counts'),
                     onPressed: () async {
-                      final counts = <String, int>{};
-                      for (final row in rows) {
-                        final stopName =
-                            stopLabels[row['stop']]?['name']?.toString() ??
-                            'Pickup not selected';
-                        counts.update(
-                          stopName,
-                          (total) => total + _total([row]),
-                          ifAbsent: () => _total([row]),
-                        );
-                      }
-                      await Clipboard.setData(
-                        ClipboardData(
-                          text: [
-                            '${_total(rows)} travellers checked in · ${rows.length} parties',
-                            for (final entry in counts.entries)
-                              '${entry.key}: ${entry.value} travellers',
-                          ].join('\n'),
-                        ),
-                      );
+                      final trip = departures.firstWhere((d) => d.slug == selected);
+                      await Clipboard.setData(ClipboardData(
+                        text: readiness.handover('${trip.date} · ${trip.title}', stops),
+                      ));
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
@@ -890,6 +919,14 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                             subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                if (boarded(party) != null)
+                                  Text('${boarded(party)} of ${size(party)} boarded'),
+                                if (FollowUp.due.matches(party))
+                                  Text('Collect ${rupees(party["captain_balance_paise"] as int)}'),
+                                if (!FollowUp.rooms.matches(party))
+                                  Text('Room · ${party["captain_room"]}'),
+                                if (FollowUp.requests.matches(party))
+                                  const Text('Special request · see Captain details'),
                                 SelectableText(
                                   party['phone']?.toString() ?? '',
                                 ),

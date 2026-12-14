@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.80.0+102': [
+    'Follow captain boarding progress with optional 30-second refresh.',
+    'Check balances, room assignments and requests with departure task filters.',
+    'Copy a departure handover with boarding counts by pickup point.',
+  ],
   '1.79.0+101': [
     'Jump from the largest drop-off to affected trips in Customer journey.',
     'Rank trips by drop-off count or percentage and filter small samples.',

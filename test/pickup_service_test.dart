@@ -14,6 +14,27 @@ http.Response reply(Object body, [int status = 200]) => http.Response(
 );
 
 void main() {
+  testWidgets('refreshes captain counts only when enabled', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final service = _FixturePickupService();
+    await tester.pumpWidget(MaterialApp(home: PickupManifestScreen(
+      initialDeparture: 'closed-trip', service: service)));
+    await tester.pumpAndSettle();
+    final toggle = find.text('Refresh every 30 seconds');
+    await tester.scrollUntilVisible(toggle, 120, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    service.boarding = 2;
+    await tester.pump(const Duration(seconds: 31));
+    expect(find.textContaining('0 of 3 boarded ·'), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,isTrue);
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2 of 3 boarded ·'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('combined check-ins include closed trips and match companions', (
     tester,
   ) async {
@@ -45,6 +66,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('Closed trek'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Fixture traveller · 3 travelling'), 160,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     expect(find.text('3 travellers checked in'), findsOneWidget);
     expect(find.text('Fixture traveller · 3 travelling'), findsOneWidget);
     expect(find.text('9000000001'), findsOneWidget);
@@ -148,6 +172,7 @@ void main() {
 }
 
 class _FixturePickupService extends PickupService {
+  int boarding = 0;
   @override
   bool get signedIn => true;
 
@@ -197,6 +222,7 @@ class _FixturePickupService extends PickupService {
         'phone': '9000000001',
         'passenger_names': ['Second fixture traveller'],
         'party_size': 3,
+        'boarded_count': boarding,
         'stop': 'fixture',
       },
   ];

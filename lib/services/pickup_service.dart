@@ -111,6 +111,16 @@ class PickupService {
       _expires = null;
       throw StateError('Pickup access expired. Sign in again.');
     }
+    // Older Pickup projects may not have the captain boarding migration yet.
+    if (response.statusCode == 400 &&
+        table == 'pickup_checkins' &&
+        filters['select']?.endsWith(',boarded_count') == true &&
+        response.body.contains('42703') && response.body.contains('boarded_count')) {
+      return _rows(table, {
+        ...filters,
+        'select': filters['select']!.replaceFirst(',boarded_count', ''),
+      }, private: private);
+    }
     if (response.statusCode != 200 && response.statusCode != 206) {
       throw StateError('Could not load the pickup list.');
     }
@@ -148,7 +158,7 @@ class PickupService {
     for (var offset = 0; ; offset += pageSize) {
       final page = await _rows('pickup_checkins', {
         'select':
-            'code,lead_name,phone,party_size,stop,passenger_names,captain_balance_paise,captain_room,captain_request',
+            'code,lead_name,phone,party_size,stop,passenger_names,captain_balance_paise,captain_room,captain_request,boarded_count',
         'departure': 'eq.$slug',
         'updated_at': 'not.is.null',
         'order': 'code',
@@ -177,8 +187,9 @@ class PickupService {
   }
 
   Future<void> updateDeparture(String slug, {String? title, bool? open}) async {
-    if (title != null && (title.trim().isEmpty || title.trim().length > 100))
+    if (title != null && (title.trim().isEmpty || title.trim().length > 100)) {
       throw StateError('Enter a trip name of 1–100 characters.');
+    }
     await _writeCheckIn(slug, null, {
       if (title != null) 'title': title.trim(),
       if (open != null) 'open': open,
