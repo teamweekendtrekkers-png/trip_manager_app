@@ -2,6 +2,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:trip_manager_app/services/trip_workspace_filter.dart';
 
 void main() {
+  test('Recommended matches Explore, keeping hidden trips and stable ties', () {
+    final trips = <Map<String, dynamic>>[
+      for (final id in ['hidden', 'new', 'cruise', 'closed', 'theyyam', 'other'])
+        {
+          'id': id,
+          'availableDates': ['Dec 18-20, 2026'],
+          'isActive': id != 'hidden',
+          if (id == 'closed') 'closedDepartures': ['2026-12-18'],
+        },
+      {'id': 'expired', 'availableDates': ['Dec 1-2, 2026']},
+    ];
+    Iterable<Object?> ids(bool hide) => sortTripWorkspace(
+      trips, TripWorkspaceSort.website,
+      exploreOrder: ['hidden', 'theyyam', 'missing', 'closed', 'cruise'],
+      hideComingSoon: hide, referenceDate: DateTime.utc(2026, 12, 15),
+    ).map((t) => t['id']);
+    expect(ids(true), ['theyyam','closed','cruise','new','other','hidden','expired']);
+    expect(ids(false).first, 'hidden');
+    expect(sortTripWorkspace(trips, TripWorkspaceSort.original).first['id'], 'hidden');
+  });
   test('price order uses the selling fare and puts unknown fares last', () {
     final trips = <Map<String, dynamic>>[
       {'id': 'unknown'},

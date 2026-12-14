@@ -338,6 +338,10 @@ class HomepageConfig {
         !value.split('/').any((part) => part == '..' || part == '.');
   }
 
+  List<String> get exploreOrder =>
+      ((_data['tripDisplayOrder'] as Map)['explore'] as List).cast<String>();
+  bool get hideComingSoon => (_data['discovery'] as Map)['hideComingSoonTrips'] == true;
+
   Map<String, dynamic> toJson() {
     final data = Map<String, dynamic>.from(jsonDecode(jsonEncode(_data)) as Map);
     final hero = data['hero'] as Map;

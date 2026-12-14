@@ -229,7 +229,11 @@ class _TripsListScreenState extends State<TripsListScreen> {
     if (finalConfirm != true || !mounted) return;
 
     final reloaded = await provider.reloadDiscardingLocalChanges();
-    if (!mounted || reloaded) return;
+    if (!mounted) return;
+    if (reloaded) {
+      await _loadSelection();
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(provider.error ?? 'Reload failed.'),
@@ -1261,6 +1265,8 @@ class _TripsListScreenState extends State<TripsListScreen> {
                                         )
                                         .toList(),
                                     _tripSort,
+                                    exploreOrder: _homepageSelection?.exploreOrder ?? const [],
+                                    hideComingSoon: _homepageSelection?.hideComingSoon ?? false,
                                   );
 
                                   if (trips.isEmpty) {
@@ -1367,7 +1373,11 @@ class _TripsListScreenState extends State<TripsListScreen> {
                                                     in TripWorkspaceSort.values)
                                                   DropdownMenuItem(
                                                     value: sort,
-                                                    child: Text(sort.label),
+                                                    child: Text(
+                                                      sort == TripWorkspaceSort.website && _homepageSelection == null
+                                                          ? 'File order (fallback)'
+                                                          : sort.label,
+                                                    ),
                                                   ),
                                               ],
                                             ),

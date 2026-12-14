@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.81.0+103': [
+    'Recommended follows the homepage Explore Destinations order in Trips.',
+    'Hidden trips stay editable below the public trips. File order shows the original list.',
+  ],
   '1.80.0+102': [
     'Follow captain boarding progress with optional 30-second refresh.',
     'Check balances, room assignments and requests with departure task filters.',

@@ -4,7 +4,8 @@ import 'trip_pricing.dart';
 import 'trip_date_utils.dart';
 
 enum TripWorkspaceSort {
-  website('Website order'),
+  website('Recommended'),
+  original('File order'),
   name('Trip name'),
   departure('Next departure'),
   priceLow('Lowest price'),
@@ -17,9 +18,32 @@ enum TripWorkspaceSort {
 List<Map<String, dynamic>> sortTripWorkspace(
   List<Map<String, dynamic>> trips,
   TripWorkspaceSort sort, {
+  List<String> exploreOrder = const [],
+  bool hideComingSoon = false,
   DateTime? referenceDate,
 }) {
-  if (sort == TripWorkspaceSort.website) return List.of(trips);
+  if (sort == TripWorkspaceSort.original) return List.of(trips);
+  if (sort == TripWorkspaceSort.website) {
+    final rank = {
+      for (var i = 0; i < exploreOrder.length; i++) exploreOrder[i]: i,
+    };
+    final now = referenceDate ?? DateTime.now();
+    // Explore keeps closed and sold-out dates visible. Keep hidden trips
+    // editable below the public cards without changing the stored order.
+    final ranked = trips.asMap().entries.map((entry) {
+      final trip = entry.value;
+      final hidden = hideComingSoon && TripDateUtils.getUpcomingDateRanges(
+        {...trip, 'closedDepartures': const [], 'soldOutDepartures': const []},
+        referenceDate: now,
+      ).isEmpty;
+      return (entry: entry, rank: (rank[trip['id']] ?? exploreOrder.length)
+          + (hidden ? exploreOrder.length + 1 : 0));
+    }).toList()..sort((a, b) {
+      final byRank = a.rank.compareTo(b.rank);
+      return byRank == 0 ? a.entry.key.compareTo(b.entry.key) : byRank;
+    });
+    return ranked.map((item) => item.entry.value).toList();
+  }
   final dates = <Map<String, dynamic>, DateTime?>{};
   if (sort == TripWorkspaceSort.departure) {
     for (final trip in trips) {
