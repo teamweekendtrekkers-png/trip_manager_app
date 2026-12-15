@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.83.0+105': [
+    'Drag multiple trips in Recommended and undo individual moves.',
+    'Review the final order and publish it together with your trip edits.',
+  ],
   '1.82.0+104': [
     'Choose Next departure or Recommended as the homepage default under Trip order.',
     'Drag trips in Recommended to review and publish a new homepage order.',

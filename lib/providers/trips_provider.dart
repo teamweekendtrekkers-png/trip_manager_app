@@ -1,6 +1,9 @@
 import '../services/trip_date_utils.dart';
 import '../services/trip_batch.dart';
 import 'dart:async';
+import 'dart:convert';
+import '../models/homepage_config.dart';
+import '../services/homepage_settings_service.dart';
 import '../services/draft_store.dart';
 import '../services/workspace_changes.dart';
 import 'package:flutter/foundation.dart';
@@ -40,14 +43,55 @@ class TripsProvider extends ChangeNotifier {
   bool get canUndo => _undo.isNotEmpty && !_isLoading;
   Map<String, List<FieldChange>> get changes =>
       WorkspaceChanges.trips(_baseTrips, _trips);
-  bool get orderChanged => WorkspaceChanges.reordered(_baseTrips, _trips);
+  List<String>? _recommended, _originalRecommended;
+  bool? _originalVisibility;
+  List<String>? get recommendedDraft => _recommended;
+  bool get orderChanged => _recommended != null || WorkspaceChanges.reordered(_baseTrips, _trips);
   List<Map<String, dynamic>> get baseTrips => _copyTrips(_baseTrips);
   String get draftScope => DraftStore.scope(_settings);
   Map<String, dynamic> _snapshot() => {
     'trips': _copyTrips(_trips),
     'base': _copyTrips(_baseTrips),
     'deleted': _intentionalDeletedIds.toList(),
+    if (_recommended != null) ...{
+      'recommended': _recommended,
+      'originalRecommended': _originalRecommended,
+      'originalVisibility': _originalVisibility,
+    },
   };
+  void stageRecommended(List<String> order, HomepageConfig base) {
+    if (_isLoading || !hasCompleteRemoteSnapshot ||
+        listEquals(order, _recommended ?? base.exploreOrder)) {
+      return;
+    }
+    _checkpoint();
+    _originalRecommended ??= List.unmodifiable(base.exploreOrder);
+    _originalVisibility ??= base.hideComingSoon;
+    _recommended = List.unmodifiable(order);
+    if (listEquals(order, _originalRecommended)) _clearRecommended();
+    _hasUnsavedChanges = changes.isNotEmpty || orderChanged;
+    notifyListeners();
+  }
+
+  void discardRecommended() {
+    if (_isLoading || _recommended == null) return;
+    _checkpoint();
+    _clearRecommended();
+    _hasUnsavedChanges = changes.isNotEmpty || orderChanged;
+    notifyListeners();
+  }
+
+  void _clearRecommended() {
+    _recommended = _originalRecommended = null;
+    _originalVisibility = null;
+  }
+
+  void _restoreRecommended(Map state) {
+    _recommended = (state['recommended'] as List?)?.cast<String>();
+    _originalRecommended = (state['originalRecommended'] as List?)?.cast<String>();
+    _originalVisibility = state['originalVisibility'] as bool?;
+  }
+
   void _checkpoint() {
     _undo.add(_snapshot());
     if (_undo.length > 20) _undo.removeAt(0);
@@ -63,6 +107,7 @@ class TripsProvider extends ChangeNotifier {
   void undo() {
     if (!canUndo) return;
     final state = _undo.removeLast();
+    _restoreRecommended(state);
     _trips = _copyTrips((state['trips'] as List).cast<Map<String, dynamic>>());
     _intentionalDeletedIds
       ..clear()
@@ -172,6 +217,7 @@ class TripsProvider extends ChangeNotifier {
       }
       _trips = _copyTrips(merged.trips);
       _intentionalDeletedIds.addAll(deleted);
+      _restoreRecommended(state);
       _hasUnsavedChanges = changes.isNotEmpty || orderChanged;
       lastDraftSaved = DateTime.tryParse(record['savedAt'].toString());
     } catch (e) {
@@ -303,6 +349,7 @@ class TripsProvider extends ChangeNotifier {
       _initService();
     }
     if (targetChanged) {
+      _clearRecommended();
       _currentSha = null;
       _currentFeaturedSha = null;
       _tripsSource = null;
@@ -391,6 +438,7 @@ class TripsProvider extends ChangeNotifier {
       } else {
         _error = null;
       }
+      _clearRecommended();
       _recoverDraft();
       debugPrint('Parsed ${_trips.length} trips');
     } catch (e, stack) {
@@ -728,14 +776,42 @@ class TripsProvider extends ChangeNotifier {
     }
 
     if (!_isCurrentTarget(target)) return _cancelledSaveResult();
+    const path = HomepageSettingsService.path;
+    String? homepage, homepageSha;
+    final order = _recommended;
+    if (order != null) {
+      final file = await target.service.fetchFile(path);
+      if (!_isCurrentTarget(target)) return _cancelledSaveResult();
+      if (!file.success) return _finishFailure('Cannot load homepage order. Retry publishing.');
+      final remote = HomepageConfig.parse(file.content);
+      if (!listEquals(remote.exploreOrder, _originalRecommended) ||
+          remote.hideComingSoon != _originalVisibility) {
+        return _finishFailure(
+          'Recommended order or visibility changed elsewhere. Discard the draft order and refresh before reordering.',
+        );
+      }
+      final data = jsonDecode(file.content) as Map<String, dynamic>;
+      final orders = data['tripDisplayOrder'] ??= <String, dynamic>{};
+      orders['explore'] = order.where((id) => !_intentionalDeletedIds.contains(id)).toList();
+      homepage = '${const JsonEncoder.withIndent('  ').convert(data)}\n';
+      homepageSha = file.sha;
+    }
+    final orderOnly = homepage != null && !hasFeaturedDrift && changes.isEmpty &&
+        !WorkspaceChanges.reordered(_baseTrips, _trips);
     final result = await target.service.commitFilesAtomically(
       files: {
-        target.tripsPath: tripsWrite.content!,
-        target.featuredPath: featuredWrite.content!,
+        if (homepage != null) path: homepage,
+        if (!orderOnly) ...{
+          target.tripsPath: tripsWrite.content!,
+          target.featuredPath: featuredWrite.content!,
+        },
       },
       expectedBlobShas: {
-        target.tripsPath: latest.tripsFile!.sha,
-        target.featuredPath: latest.featuredFile!.sha,
+        if (homepage != null) path: homepageSha,
+        if (!orderOnly) ...{
+          target.tripsPath: latest.tripsFile!.sha,
+          target.featuredPath: latest.featuredFile!.sha,
+        },
       },
       commitMessage: commitMessage,
     );
@@ -760,7 +836,7 @@ class TripsProvider extends ChangeNotifier {
     }
 
     final committedDocument = TripsParser.parseTripsDocument(
-      tripsWrite.content!,
+      orderOnly ? latest.tripsFile!.content : tripsWrite.content!,
     );
     if (persistentDrafts) {
       try {
@@ -791,10 +867,12 @@ class TripsProvider extends ChangeNotifier {
     lastPublishedCommit = result.commitSha;
     lastPublishedAt = DateTime.now();
     _undo.clear();
+    _clearRecommended();
     _tripsSource = tripsWrite.content;
     _featuredSource = featuredWrite.content;
     _currentSha = result.fileBlobShas[target.tripsPath];
     _currentFeaturedSha = result.fileBlobShas[target.featuredPath];
+    if (orderOnly) _rememberRemoteSnapshot(latest);
     _publicationErrors = [];
     if (_currentSha == null || _currentFeaturedSha == null) {
       _publicationErrors = const [

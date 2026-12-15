@@ -1,4 +1,7 @@
 import 'dart:collection';
+import 'dart:convert';
+import 'package:trip_manager_app/models/homepage_config.dart';
+import 'package:trip_manager_app/services/homepage_settings_service.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trip_manager_app/models/app_settings.dart';
@@ -55,6 +58,7 @@ class FakeGitHubService extends GitHubService {
   final Queue<GitHubFileResult> featuredResponses = Queue();
   final Queue<GitHubCommitResult> commitResponses = Queue();
   final List<AtomicCall> atomicCalls = [];
+  String? homepage;
   var commitNumber = 0;
 
   FakeGitHubService()
@@ -101,6 +105,9 @@ class FakeGitHubService extends GitHubService {
 
   @override
   Future<GitHubFileResult> fetchFile(String filePath) async {
+    if (filePath == HomepageSettingsService.path) {
+      return GitHubFileResult(content: homepage!, sha: 'home', success: true);
+    }
     expect(filePath, featuredPath);
     if (featuredResponses.isEmpty) {
       throw StateError('No queued featured response');
@@ -139,6 +146,57 @@ TripsProvider providerFor(FakeGitHubService service) =>
     TripsProvider(service.settings, serviceFactory: (_) => service);
 
 void main() {
+  for (final mixed in [true, false]) {
+    test('Recommended moves stay local, undo and publish once (mixed: $mixed)', () async {
+      final trips = [trip('a'), trip('b'), trip('c')];
+      final home = HomepageConfig.initial();
+      final data = home.toJson();
+      data['exploreDefaultSort'] = 'manager';
+      final service = FakeGitHubService()
+        ..homepage = jsonEncode(data)
+        ..queueSnapshot(trips, tripsSha: 'a', featuredSha: 'b')
+        ..queueSnapshot(trips, tripsSha: 'a', featuredSha: 'b');
+      final provider = providerFor(service);
+      await provider.loadTrips();
+      provider.stageRecommended(['b','a','c'], home);
+      provider.stageRecommended(['c','b','a'], home);
+      provider.undo();
+      expect(provider.recommendedDraft, ['b','a','c']);
+      provider.stageRecommended(['c','b','a'], home);
+      if (mixed) provider.updateTrip(0, {...provider.trips.first, 'title': 'New title'});
+      expect(provider.hasUnsavedChanges, isTrue);
+      expect(service.atomicCalls, isEmpty);
+      final result = await provider.saveTrips();
+      expect(result.success, isTrue, reason: result.error);
+      final call = service.atomicCalls.single;
+      expect(call.files.length, mixed ? 3 : 1);
+      expect(call.expectedBlobShas[HomepageSettingsService.path], 'home');
+      final published = jsonDecode(call.files[HomepageSettingsService.path]!);
+      expect(published['tripDisplayOrder']['explore'], ['c','b','a']);
+      expect(published['exploreDefaultSort'], 'manager');
+      expect(provider.hasUnsavedChanges, isFalse);
+      expect(provider.recommendedDraft, isNull);
+    });
+  }
+
+  test('Concurrent homepage reorder retains local moves without publishing', () async {
+    final trips = [trip('a'), trip('b')];
+    final home = HomepageConfig.initial();
+    final data = home.toJson();
+    data['tripDisplayOrder']['explore'] = ['a','b'];
+    final service = FakeGitHubService()
+      ..homepage = jsonEncode(data)
+      ..queueSnapshot(trips, tripsSha: 'a', featuredSha: 'b')
+      ..queueSnapshot(trips, tripsSha: 'a', featuredSha: 'b');
+    final provider = providerFor(service);
+    await provider.loadTrips();
+    provider.stageRecommended(['b','a'], home);
+    expect((await provider.saveTrips()).success, isFalse);
+    expect(service.atomicCalls, isEmpty);
+    expect(provider.recommendedDraft, ['b','a']);
+    provider.undo();
+    expect(provider.hasUnsavedChanges, isFalse);
+  });
   group('TripsProvider safe publication', () {
     test(
       'placeholder covers keep drafts and block the atomic publish',

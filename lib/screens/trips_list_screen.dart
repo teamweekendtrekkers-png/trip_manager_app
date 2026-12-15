@@ -64,69 +64,29 @@ class _TripsListScreenState extends State<TripsListScreen> {
   String? _publishedCommitSha;
   String? _publishFailure;
   HomepageConfig? _homepageSelection;
-  bool _savingOrder = false, _orderUnavailable = false;
+  bool _orderUnavailable = false;
 
-  Future<void> _moveRecommendation(
+  void _moveRecommendation(
     List<Map<String, dynamic>> trips, int from, int to,
-  ) async {
+  ) {
     final base = _homepageSelection;
-    if (base == null || _savingOrder) return;
+    final provider = context.read<TripsProvider>();
+    if (base == null || provider.isLoading || _publishing) return;
     if (to > from) to--;
     if (to == from) return;
-    final order = movedExploreOrder(trips, base.exploreOrder, from, to,
-        hideComingSoon: base.hideComingSoon);
-    void message(String text) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-    }
+    final order = movedExploreOrder(
+      trips, provider.recommendedDraft ?? base.exploreOrder, from, to,
+      hideComingSoon: base.hideComingSoon,
+    );
     if (order == null) {
-      message('Hidden trips stay below homepage trips. Move within the same group.');
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Hidden trips stay below homepage trips. Move within the same group.'),
+      ));
       return;
     }
-    final provider = context.read<TripsProvider>();
-    final scope = provider.draftScope;
-    final service = HomepageSettingsService(
-      GitHubService(settings: context.read<SettingsProvider>().settings.copyWith()),
-    );
-    final first = from == 0 ? trips[1] : to == 0 ? trips[from] : trips.first;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Update Recommended order?'),
-        content: Text('Move ${trips[from]["title"]} to position ${to + 1}.\n\nFirst trip: ${first["title"]}\n\nOnly the homepage order will be published. Next departure stays sorted by date.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Publish order')),
-        ],
-      ),
-    );
-    if (!mounted || confirmed != true || provider.draftScope != scope) return;
-    setState(() => _savingOrder = true);
-    try {
-      final latest = await service.load();
-      if (!mounted || provider.draftScope != scope) return;
-      if (jsonEncode(latest.exploreOrder) != jsonEncode(base.exploreOrder) ||
-          latest.hideComingSoon != base.hideComingSoon) {
-        setState(() => _homepageSelection = latest);
-        message('Homepage order changed. Review and move the trip again.');
-        return;
-      }
-      final data = latest.toJson();
-      data['tripDisplayOrder']['explore'] = order;
-      final next = HomepageConfig.parse(jsonEncode(data));
-      final saved = await service.save(next);
-      if (!mounted || provider.draftScope != scope) return;
-      if (!saved.success) {
-        message('Order was not saved. Refresh and try again.');
-        return;
-      }
-      setState(() => _homepageSelection = next);
-      message('Recommended order saved. Website publishing started.');
-    } catch (_) {
-      message('Could not save the order. Refresh and try again.');
-    } finally {
-      if (mounted) setState(() => _savingOrder = false);
-    }
+    provider.stageRecommended(order, base);
   }
+
   Future<void> _loadSelection() async {
     final provider = context.read<TripsProvider>();
     if (!provider.persistentDrafts) return;
@@ -441,7 +401,9 @@ class _TripsListScreenState extends State<TripsListScreen> {
               : provider.error != null
               ? 'Needs attention'
               : provider.hasUnsavedChanges
-              ? (provider.isDraftSaved
+              ? (provider.recommendedDraft != null
+                    ? 'Recommended order pending'
+                    : provider.isDraftSaved
                     ? 'Draft saved on device'
                     : 'Unsaved changes')
               : !provider.hasCompleteRemoteSnapshot
@@ -1328,7 +1290,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
                                         )
                                         .toList(),
                                     _tripSort,
-                                    exploreOrder: _homepageSelection?.exploreOrder ?? const [],
+                                    exploreOrder: provider.recommendedDraft ?? _homepageSelection?.exploreOrder ?? const [],
                                     hideComingSoon: _homepageSelection?.hideComingSoon ?? false,
                                   );
 
@@ -1395,7 +1357,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
                                       _showFeaturedOnly ||
                                       _tripFilter != 'All' ||
                                       (_tripSort != TripWorkspaceSort.original &&
-                                       (_tripSort != TripWorkspaceSort.website || _savingOrder || provider.persistentDrafts && _homepageSelection == null));
+                                       (_tripSort != TripWorkspaceSort.website || _publishing || provider.persistentDrafts && _homepageSelection == null));
 
                                   return Column(
                                     crossAxisAlignment:
@@ -1763,6 +1725,26 @@ class _TripsListScreenState extends State<TripsListScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (provider.recommendedDraft != null) ...[
+                      const Text('Homepage - Recommended order',
+                          style: TextStyle(fontWeight: FontWeight.bold)),
+                      const Text('Next departure stays sorted by date.'),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          provider.discardRecommended();
+                          _loadSelection();
+                        },
+                        child: const Text('Discard order only'),
+                      ),
+                      for (final entry in sortTripWorkspace(
+                        provider.orderedTrips, TripWorkspaceSort.website,
+                        exploreOrder: provider.recommendedDraft!,
+                        hideComingSoon: _homepageSelection?.hideComingSoon ?? false,
+                      ).asMap().entries)
+                        Text('${entry.key + 1}. ${entry.value["title"]}'),
+                      const Divider(),
+                    ],
                     if (provider.orderChanged)
                       const Text(
                         'Trip order changed: publish the complete workspace to preserve ordering.',
@@ -1830,7 +1812,9 @@ class _TripsListScreenState extends State<TripsListScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Tap a trip to compare changes. Unselected edits stay in drafts. Quick Publish usually takes about a minute with cached photos. New images or code can take longer.',
+                              provider.recommendedDraft != null
+                                  ? 'Publish sends the Recommended order and all pending trip edits together. Cancel to keep editing.'
+                                  : 'Tap a trip to compare changes. Unselected edits stay in drafts. Quick Publish usually takes about a minute with cached photos. New images or code can take longer.',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Colors.blue[800],
@@ -1892,7 +1876,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
       _publishFailure = null;
     });
 
-    // Perform the save
+    final pendingOrder = provider.recommendedDraft;
     final result = await provider.saveTrips(
       commitMessage: action,
       selectedTripIds:
@@ -1903,6 +1887,11 @@ class _TripsListScreenState extends State<TripsListScreen> {
 
     if (!mounted) return;
     setState(() {
+      if (result.success && pendingOrder != null && _homepageSelection != null) {
+        final data = _homepageSelection!.toJson();
+        data['tripDisplayOrder']['explore'] = pendingOrder;
+        _homepageSelection = HomepageConfig.parse(jsonEncode(data));
+      }
       _publishing = false;
       _publishFailure = result.success ? null : result.error;
     });
@@ -2130,6 +2119,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
     if (!mounted) return;
 
     if (result.success) {
+      _loadSelection();
       _showPublicationSuccess(
         message: 'Overwrite commit created successfully!',
         commitSha: result.commitSha,

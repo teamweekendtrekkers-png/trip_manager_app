@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:trip_manager_app/models/homepage_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:trip_manager_app/services/draft_store.dart';
@@ -22,6 +23,29 @@ void main() {
     tearDown(() async {
       await DraftStore.close();
       await directory.delete(recursive: true);
+    });
+    test('Recommended order survives restart without a push', () async {
+      final base = [fixtures.trip('a'), fixtures.trip('b')];
+      final service = fixtures.FakeGitHubService()
+        ..queueSnapshot(base, tripsSha: 't', featuredSha: 'f')
+        ..queueSnapshot(base, tripsSha: 't', featuredSha: 'f');
+      TripsProvider open() => TripsProvider(
+        service.settings, serviceFactory: (_) => service, persistentDrafts: true,
+      );
+      final first = open();
+      await first.loadTrips();
+      first.stageRecommended(['b', 'a'], HomepageConfig.initial());
+      await first.flushDraft();
+      first.dispose();
+      final restored = open();
+      await restored.loadTrips();
+      expect(restored.recommendedDraft, ['b', 'a']);
+      expect(restored.hasUnsavedChanges, isTrue);
+      expect(service.atomicCalls, isEmpty);
+      restored.discardRecommended();
+      expect(restored.hasUnsavedChanges, isFalse);
+      await restored.flushDraft();
+      restored.dispose();
     });
     test('trip workspace survives restart and remains unpublished', () async {
       final base = [fixtures.trip('a', title: 'Original')],
