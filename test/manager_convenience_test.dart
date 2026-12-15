@@ -48,6 +48,45 @@ void main() {
     await DraftStore.close();
   });
 
+  testWidgets('save button confirms and preserves the checkpoint after reverting and reopening', (tester) async {
+    await tester.runAsync(() async {
+      final key = GlobalKey<DraftHarnessState>();
+      await tester.pumpWidget(MaterialApp(home: DraftHarness(key: key)));
+      key.currentState!.edit('My draft');
+      await tester.pump();
+      await tester.tap(find.text('Save local draft'));
+      await tester.pumpAndSettle();
+      expect(find.text('Draft saved on this device.'), findsOneWidget);
+      expect(DraftStore.read('convenience-test', 'trip:a')!['data']['saved']['title'], 'My draft');
+      key.currentState!.edit('Published');
+      await key.currentState!.saveLocalDraft(checkpoint: false);
+      await tester.pumpWidget(const SizedBox());
+      final reopened = GlobalKey<DraftHarnessState>();
+      await tester.pumpWidget(MaterialApp(home: DraftHarness(key: reopened)));
+      expect(reopened.currentState!.value['title'], 'Published');
+      expect(find.text('Discard changes'), findsOneWidget);
+      await reopened.currentState!.discardEditorChanges(confirm: false);
+      expect(reopened.currentState!.value['title'], 'My draft');
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  testWidgets('save button reports unavailable storage and keeps edits', (tester) async {
+    await tester.runAsync(() async {
+      await DraftStore.close();
+      final key = GlobalKey<DraftHarnessState>();
+      await tester.pumpWidget(MaterialApp(home: DraftHarness(key: key)));
+      key.currentState!.edit('Keep me');
+      await tester.pump();
+      await tester.tap(find.text('Save local draft'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Local storage unavailable'), findsWidgets);
+      expect(key.currentState!.value['title'], 'Keep me');
+      expect(key.currentState!.isLocalDraftSaved, isFalse);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
   test(
     'restoring older trips keeps editor defaults and unknown published fields',
     () {

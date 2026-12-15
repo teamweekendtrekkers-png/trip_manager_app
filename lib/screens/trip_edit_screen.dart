@@ -516,7 +516,7 @@ class _TripEditScreenState extends State<TripEditScreen>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: visibleEditorChildren(_editingSection, [
-                            localDraftBar(),
+                            localDraftBar(saveToWorkspace: _saveTrip),
                             Text(
                               isEditing
                                   ? 'Update trip details'

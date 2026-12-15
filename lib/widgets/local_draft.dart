@@ -138,32 +138,72 @@ mixin LocalDraft<T extends StatefulWidget> on State<T> {
     }
   }
 
+  bool _manualSaving = false;
+
+  Future<void> _saveFromButton(VoidCallback? saveToWorkspace) async {
+    if (_manualSaving) return;
+    super.setState(() => _manualSaving = true);
+    final changed = hasLocalEdits;
+    try {
+      await saveLocalDraft();
+      if (!mounted) return;
+      final saved = isLocalDraftSaved;
+      final message = localDraftError ??
+          (!saved ? 'New edits are still pending.'
+              : !changed ? 'No changes to save.'
+              : saveToWorkspace == null ? 'Draft saved on this device.'
+              : 'Saved on this device. Save to workspace to include in Review & publish.');
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(message),
+          action: saved && changed && saveToWorkspace != null
+              ? SnackBarAction(label: 'Save to workspace', onPressed: () {
+                  if (mounted && !draftBusy) saveToWorkspace();
+                })
+              : null,
+        ));
+    } finally {
+      if (mounted) super.setState(() => _manualSaving = false);
+    }
+  }
+
   Future<void> saveLocalDraft({bool checkpoint = true}) async {
     _saveTimer?.cancel();
-    if (currentDocument == null ||
-        _localBase == null ||
-        !DraftStore.available ||
-        _blockedDraft != null)
+    if (_blockedDraft != null) return;
+    if (currentDocument == null || _localBase == null || !DraftStore.available) {
+      if (checkpoint && mounted) {
+        super.setState(() => localDraftError = !DraftStore.available
+            ? 'Local storage unavailable. Keep this editor open and retry.'
+            : 'Wait for the editor to finish loading before saving.');
+      }
       return;
+    }
     final document = copyDocument(currentDocument!);
+    final previous = _savedDocument;
+    final changed = hasLocalEdits;
+    // A queued autosave or dispose must include this manual save point.
+    if (checkpoint) _savedDocument = document;
     try {
-      if (hasLocalEdits) {
+      if (changed || !WorkspaceChanges.same(_savedDocument, _localBase)) {
         await DraftStore.write(localScope, localSlot, {
           'base': _localBase,
           'draft': document,
-          'saved': checkpoint ? document : _savedDocument,
+          'saved': _savedDocument,
         });
       } else {
         await DraftStore.remove(localScope, localSlot);
       }
       _persistedDocument = document;
-      if (checkpoint) _savedDocument = document;
       if (mounted)
         super.setState(() {
-          localSavedAt = DateTime.now();
+          localSavedAt = changed ? DateTime.now() : null;
           localDraftError = null;
         });
     } catch (e) {
+      if (checkpoint && identical(_savedDocument, document)) {
+        _savedDocument = previous;
+      }
       if (mounted)
         super.setState(
           () => localDraftError = 'Could not save local draft: $e',
@@ -328,7 +368,7 @@ mixin LocalDraft<T extends StatefulWidget> on State<T> {
     return false;
   }
 
-  Widget localDraftBar() => Card(
+  Widget localDraftBar({VoidCallback? saveToWorkspace}) => Card(
     child: Padding(
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -352,11 +392,12 @@ mixin LocalDraft<T extends StatefulWidget> on State<T> {
             spacing: 8,
             children: [
               TextButton.icon(
-                onPressed: draftBusy ? null : saveLocalDraft,
+                onPressed: draftBusy || _manualSaving || _blockedDraft != null
+                    ? null : () => _saveFromButton(saveToWorkspace),
                 icon: const Icon(Icons.save_outlined),
-                label: const Text('Save local draft'),
+                label: Text(_manualSaving ? 'Saving draft...' : 'Save local draft'),
               ),
-              if (hasLocalEdits)
+              if (hasLocalEdits || !WorkspaceChanges.same(_savedDocument, currentDocument))
                 TextButton.icon(
                   onPressed:
                       draftBusy ||

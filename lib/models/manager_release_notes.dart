@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.84.0+106': [
+    'Save local draft now confirms the result and offers Save to workspace for trips.',
+    'Keep your manual save point when automatic recovery saves the original text.',
+  ],
   '1.83.0+105': [
     'Drag multiple trips in Recommended and undo individual moves.',
     'Review the final order and publish it together with your trip edits.',
