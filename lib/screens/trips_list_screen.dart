@@ -1,4 +1,5 @@
 import '../widgets/app_version_card.dart';
+import '../widgets/trip_payment_summary.dart';
 import '../models/homepage_config.dart';
 import '../services/homepage_settings_service.dart';
 import '../services/github_service.dart';
@@ -115,26 +116,26 @@ class _TripsListScreenState extends State<TripsListScreen> {
     });
   }
 
-  Map? _payment;
-  int _paymentRequest=0;
+  TripPaymentSummary? _payment;
+  int _paymentRequest = 0;
+
   Future<void> _loadAccounts() async {
-    final request=++_paymentRequest;
-    final settings=context.read<SettingsProvider>().settings;
-    Map? next;
+    final request = ++_paymentRequest;
+    final settings = context.read<SettingsProvider>().settings.copyWith();
+    final scope = DraftStore.scope(settings);
+    TripPaymentSummary? next;
     try {
-      final config=await CommerceSettingsService(GitHubService(settings:settings)).load();
-      next=config['payment'];
-    }catch(_){next=null;}
-    if(mounted&&request==_paymentRequest)setState(()=>_payment=next);
+      final config = await CommerceSettingsService(GitHubService(settings: settings)).load();
+      next = TripPaymentSummary.fromSettings(config, DraftStore.read(scope, 'payments'));
+    } catch (_) {
+      next = null;
+    }
+    if (mounted && request == _paymentRequest &&
+        scope == DraftStore.scope(context.read<SettingsProvider>().settings)) {
+      setState(() => _payment = next);
+    }
   }
-  String _accountLabel(String id){
-    final p=_payment;
-    if(p==null)return '';
-    final routes=p['accountRoutes'] as Map? ?? {};
-    final account=(p['profiles'] as List).firstWhere((a)=>a['id']==(routes[id]??p['activeProfileId']));
-    final count=routes.keys.where((key)=>key.startsWith('$id|')).length;
-    return '${account["label"]}${routes.containsKey(id)?"":" · default"}${count==0?"":" · $count overrides"}';
-  }
+
   Future<void> _loadTrips() async {
     final settingsProvider = context.read<SettingsProvider>();
     if (!settingsProvider.isConfigured) {
@@ -254,6 +255,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
     final reloaded = await provider.reloadDiscardingLocalChanges();
     if (!mounted) return;
     if (reloaded) {
+      _loadAccounts();
       await _loadSelection();
       return;
     }
@@ -381,7 +383,8 @@ class _TripsListScreenState extends State<TripsListScreen> {
     };
     if (route == null) return;
     await Navigator.push(context, route);
-    if(mounted&&destination==ManagerDestination.payments)_loadAccounts();
+    if (mounted && (destination == ManagerDestination.payments ||
+        destination == ManagerDestination.settings)) _loadAccounts();
     if (mounted && destination == ManagerDestination.homepage) _loadSelection();
     if (destination == ManagerDestination.settings && mounted) {
       await _confirmAndRefresh();
@@ -1462,7 +1465,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
                                                       : tripId,
                                                 ),
                                                 child: _TripCard(
-                                                  accountLabel:_accountLabel(tripId),
+                                                  accountLabel: _payment?.label(tripId) ?? '',
                                                   changeAccount:()async{
                                                     await Navigator.push(context,MaterialPageRoute(builder:(_)=>CommerceSettingsScreen(tripId:tripId)));
                                                     if(mounted)_loadAccounts();
@@ -2385,6 +2388,14 @@ class _TripCard extends StatelessWidget {
 
     final viewportWidth = MediaQuery.sizeOf(context).width;
     final narrow = viewportWidth < 440;
+    final paymentButton = Tooltip(
+      message: 'Change payment account \u00b7 $accountLabel',
+      child: TextButton(
+        onPressed: changeAccount,
+        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+        child: Text('UPI \u00b7 $accountLabel', textAlign: TextAlign.start),
+      ),
+    );
     final desktop = viewportWidth >= managerDesktopBreakpoint;
     final colors = Theme.of(context).colorScheme;
     final photoSize = narrow ? 56.0 : 80.0;
@@ -2507,11 +2518,11 @@ class _TripCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          if(accountLabel.isNotEmpty) Flexible(child:Tooltip(message:'Change payment account · $accountLabel',child:TextButton(
-                            onPressed:changeAccount,style:TextButton.styleFrom(visualDensity:VisualDensity.compact),
-                            child:Text('UPI · $accountLabel',maxLines:1,overflow:TextOverflow.ellipsis)))),
+                          if (accountLabel.isNotEmpty && !narrow)
+                            Flexible(child: paymentButton),
                         ],
                       ),
+                      if (accountLabel.isNotEmpty && narrow) paymentButton,
                       const SizedBox(height: 4),
                       LayoutBuilder(
                         builder: (context, constraints) {

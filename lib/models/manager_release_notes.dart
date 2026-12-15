@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.85.0+107': [
+    'Trips shows saved payment account selections and marks unpublished assignments as Draft.',
+    'On phones, the UPI account has its own line below the trip details.',
+  ],
   '1.84.0+106': [
     'Save local draft now confirms the result and offers Save to workspace for trips.',
     'Keep your manual save point when automatic recovery saves the original text.',
