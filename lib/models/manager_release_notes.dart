@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.86.0+108': [
+    'Create captain logins directly from a departure in Check-in.',
+    'Copy the captain link, reveal saved passwords and check access expiry.',
+  ],
   '1.85.0+107': [
     'Trips shows saved payment account selections and marks unpublished assignments as Draft.',
     'On phones, the UPI account has its own line below the trip details.',

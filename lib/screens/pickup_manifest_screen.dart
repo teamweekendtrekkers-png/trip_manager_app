@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'captain_access_dialog.dart';
 import 'dart:io';
 import '../widgets/departure_readiness.dart';
 
@@ -18,8 +19,10 @@ class PickupManifestScreen extends StatefulWidget {
     this.initialDeparture,
     this.service,
     this.history = false,
+    this.openAccess = false,
   });
   final bool history;
+  final bool openAccess;
 
   final String? initialDeparture;
   final PickupService? service;
@@ -104,6 +107,15 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
     }
   }
 
+  Future<void> _captainAccess(PickupDeparture trip) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => CaptainAccessDialog(service: service, trip: trip),
+    );
+    if (mounted && !service.signedIn) setState(_resetList);
+  }
+
   Future<void> _loadDepartures() async {
     if (widget.history) {
       final entries = await service.history();
@@ -120,7 +132,7 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
           ? requested
           : result.firstOrNull?.slug;
     });
-    await _loadList();
+    if (!widget.openAccess) await _loadList();
   }
 
   Future<void> _loadList() async {
@@ -573,7 +585,7 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
     ];
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.history ? 'All check-ins' : 'Pickup check-ins'),
+        title: Text(widget.openAccess ? 'Captain access' : widget.history ? 'All check-ins' : 'Pickup check-ins'),
         actions: [
           if (service.signedIn)
             TextButton(
@@ -657,6 +669,26 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                         }),
                   child: const Text('Sign in'),
                 ),
+              ] else if (widget.openAccess) ...[
+                ListTile(
+                  title: const Text('Choose a departure'),
+                  subtitle: const Text('Create or copy a captain login for one pickup list.'),
+                  trailing: IconButton(
+                    tooltip: 'Refresh lists',
+                    onPressed: busy ? null : () => _run(_loadDepartures),
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ),
+                if (!busy && error == null && departures.isEmpty)
+                  const Text('Create a check-in list first.'),
+                for (final trip in departures)
+                  Card(child: ListTile(
+                    leading: const Icon(Icons.key),
+                    title: Text(trip.title),
+                    subtitle: Text(trip.date),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: busy ? null : () => _captainAccess(trip),
+                  )),
               ] else if (widget.history) ...[
                 TextField(
                   controller: rosterSearch,
@@ -765,6 +797,13 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                 Wrap(
                   spacing: 8,
                   children: [
+                    if (selected != null)
+                      FilledButton.icon(
+                        onPressed: busy ? null : () => _captainAccess(
+                          departures.firstWhere((d) => d.slug == selected)),
+                        icon: const Icon(Icons.key),
+                        label: const Text('Captain access'),
+                      ),
                     OutlinedButton.icon(
                       onPressed: busy ? null : () => _run(_loadDepartures),
                       icon: const Icon(Icons.refresh),

@@ -129,6 +129,43 @@ class PickupService {
         .toList();
   }
 
+  Future<Map<String, dynamic>?> captainAccess(String slug, {
+    String? username, String? password, bool generate = false, bool reveal = false,
+  }) async {
+    if (!signedIn) throw StateError('Sign in with your Pickup organizer account.');
+    if (_expires!.isBefore(DateTime.now().add(const Duration(seconds: 45)))) {
+      await _exchange('refresh_token', {'refresh_token': _refreshToken!});
+    }
+    final action = generate ? 'generate_list_access'
+        : username != null ? 'set_list_access' : 'get_saved_list_access';
+    final response = await _client.post(
+      Uri.https(_project, '/rest/v1/rpc/pickup_$action'),
+      headers: {
+        'apikey': await _publicKey(),
+        'Authorization': 'Bearer $_accessToken',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'p_departure': slug,
+        if (username != null) ...{'p_username': username, 'p_password': password},
+        if (reveal) 'p_reveal': true,
+      }),
+    ).timeout(const Duration(seconds: 15));
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      _accessToken = _refreshToken = null;
+      _expires = null;
+      throw StateError('Sign in again with your Pickup organizer account.');
+    }
+    if (response.statusCode == 409) {
+      throw StateError('That username is taken. Choose another username.');
+    }
+    if (response.statusCode != 200) {
+      throw StateError('Could not confirm captain access. Refresh before trying again.');
+    }
+    if (response.body.trim().isEmpty || response.body.trim() == 'null') return null;
+    return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+  }
+
   Future<List<PickupDeparture>> departures() async {
     final rows = await _rows('pickup_departures', {
       'select': 'slug,title,departure_date,open',

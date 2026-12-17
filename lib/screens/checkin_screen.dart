@@ -119,6 +119,23 @@ class _CheckInScreenState extends State<CheckInScreen> {
                 onTap: loading ? null : () => _reuseLibraries(context),
               ),
               const Divider(),
+              Text('Captain access', style: Theme.of(context).textTheme.titleLarge),
+              ListTile(
+                leading: const Icon(Icons.key_outlined),
+                title: const Text('Set captain access'),
+                subtitle: const Text(
+                  'Generate credentials or set them manually for one departure',
+                ),
+                onTap: () => Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => const PickupManifestScreen(openAccess: true),
+                )),
+              ),
+              ListTile(
+                leading: const Icon(Icons.open_in_browser),
+                title: const Text('Manage captain access in browser'),
+                onTap: () => openPickupOrganizer(context, {'view': 'access'}),
+              ),
+              const Divider(),
               ListTile(leading:const Icon(Icons.manage_search),title:const Text('All check-ins'),
                 subtitle:const Text('Search travellers across current and closed trips'),
                 onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PickupManifestScreen(history:true)))),
@@ -147,16 +164,6 @@ class _CheckInScreenState extends State<CheckInScreen> {
                 title: const Text('Edit a departure packing checklist'),
                 subtitle: const Text('Add or remove the items travellers can tick off'),
                 onTap: () => openPickupOrganizer(context, {'view': 'packing'}),
-              ),
-              const Divider(),
-              Text('Captain access', style: Theme.of(context).textTheme.titleLarge),
-              ListTile(
-                leading: const Icon(Icons.key_outlined),
-                title: const Text('Set captain access'),
-                subtitle: const Text(
-                  'Generate credentials or set them manually for one departure',
-                ),
-                onTap: () => openPickupOrganizer(context, {'view': 'access'}),
               ),
               const Divider(),
               ListTile(
