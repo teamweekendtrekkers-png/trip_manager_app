@@ -35,6 +35,20 @@ class Reports extends FakeAnalytics {
 }
 
 void main() {
+  test('compares views and bookings even when one side has no record', () {
+    final ranked = compareTripActivity(
+      [
+        {'label': 'A', 'journeys': 9},
+        {'label': 'B', 'journeys': 11},
+      ],
+      [
+        {'label': 'C', 'bookings': 3},
+        {'label': 'A', 'bookings': 1},
+      ],
+    );
+    expect(ranked.map((r) => r['label']), ['B', 'A', 'C']);
+    expect(ranked.map((r) => r['bookings']), [0, 1, 3]);
+  });
   testWidgets('Completed period drop alert and weekly selection', (
     tester,
   ) async {

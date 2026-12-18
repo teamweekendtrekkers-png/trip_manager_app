@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.88.0+110': [
+    'Tap the publish status on phones to see edited trips and changed fields.',
+    'Open a trip directly from the draft overview and find Duplicate a departure under Check-in.',
+  ],
   '1.87.0+109': [
     'Choose separate trip card and trip page crops for each device.',
     'Compare bookings and journeys, review traffic changes and export Excel reports.',

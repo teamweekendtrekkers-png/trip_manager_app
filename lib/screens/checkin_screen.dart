@@ -139,6 +139,12 @@ class _CheckInScreenState extends State<CheckInScreen> {
               ListTile(leading:const Icon(Icons.manage_search),title:const Text('All check-ins'),
                 subtitle:const Text('Search travellers across current and closed trips'),
                 onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PickupManifestScreen(history:true)))),
+              ListTile(
+                leading:const Icon(Icons.copy_all_outlined),
+                title:const Text('Duplicate a departure'),
+                subtitle:const Text('Select a list in the organizer and choose Duplicate setup. Copies pickup stops and packing only.'),
+                onTap:()=>openPickupOrganizer(context,{'view':'all'}),
+              ),
               Text('Traveller roster & sharing',
                 style: Theme.of(context).textTheme.titleLarge),
               ListTile(

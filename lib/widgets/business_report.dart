@@ -6,6 +6,23 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../services/booking_review_service.dart';
 
+List<Map> compareTripActivity(List<Map> traffic, List<Map> values) {
+  final views = {for (final r in traffic) r['label']: r};
+  final bookings = {for (final r in values) r['label']: r};
+  final rows = <Map>[
+    for (final id in {...views.keys, ...bookings.keys})
+      {
+        'label': id,
+        'journeys': views[id]?['journeys'] ?? 0,
+        'submissions': views[id]?['submissions'] ?? 0,
+        'bookings': bookings[id]?['bookings'] ?? 0,
+        'verified_inr': bookings[id]?['verified_inr'] ?? 0,
+      },
+  ];
+  rows.sort((a, b) => (b['journeys'] as int).compareTo(a['journeys']));
+  return rows;
+}
+
 class BusinessReport extends StatefulWidget {
   const BusinessReport(
     this.service,
@@ -145,6 +162,18 @@ class _BusinessReportState extends State<BusinessReport> {
                   .add(row);
             }
           }
+          if (widget.device.isEmpty) {
+            final ranked = compareTripActivity(
+              groups['Trip conversion'] ?? [],
+              groups['Trip value'] ?? [],
+            );
+            if (ranked.isNotEmpty) {
+              groups['Views vs bookings'] = ranked;
+              groups['Trip value']?.sort(
+                (a, b) => (b['bookings'] as int).compareTo(a['bookings']),
+              );
+            }
+          }
           final scheduled = (d['scheduled'] as List? ?? []).cast<Map>();
           if (scheduled.isNotEmpty)
             groups['Latest complete periods'] = scheduled;
@@ -161,6 +190,16 @@ class _BusinessReportState extends State<BusinessReport> {
                 '$range IST · $current sessions · $previous in the prior equal period',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
+              if (groups.containsKey('Views vs bookings'))
+                ListTile(
+                  title: const Text('Most viewed / most booked'),
+                  subtitle: Text(
+                    "By views · ${groups['Views vs bookings']!.first['label']} (${groups['Views vs bookings']!.first['journeys']})" +
+                        (groups.containsKey('Trip value')
+                            ? "\nBy bookings · ${groups['Trip value']!.first['label']} (${groups['Trip value']!.first['bookings']})"
+                            : '\nNo bookings in this period'),
+                  ),
+                ),
               if (scheduled.isNotEmpty)
                 Card(
                   child: ExpansionTile(
@@ -229,10 +268,12 @@ class _BusinessReportState extends State<BusinessReport> {
                             r['label'] ?? "${r['trip']} · ${r['device']}",
                           ),
                           subtitle: Text(
-                            r['steps'] ??
-                                (r.containsKey('bookings')
-                                    ? "${r['bookings']} bookings · ${r['travellers']} travellers · ₹${r['verified_inr']} verified"
-                                    : "${r['journeys']} journeys · ${r['submissions']} submissions · ${r['conversion_pct']}%"),
+                            g.key == 'Views vs bookings'
+                                ? "${r['journeys']} journeys · ${r['submissions']} submissions · ${r['bookings']} bookings · ₹${r['verified_inr']} verified"
+                                : r['steps'] ??
+                                      (r.containsKey('bookings')
+                                          ? "${r['bookings']} bookings · ${r['travellers']} travellers · ₹${r['verified_inr']} verified"
+                                          : "${r['journeys']} journeys · ${r['submissions']} submissions · ${r['conversion_pct']}%"),
                           ),
                         ),
                     ],

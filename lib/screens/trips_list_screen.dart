@@ -393,18 +393,31 @@ class _TripsListScreenState extends State<TripsListScreen> {
 
   Future<void> _draftOverview(TripsProvider provider) async {
     final slots=DraftStore.editorSlots(provider.draftScope);
+    String? editId;
+    final changes=provider.changes;
     final target=await showDialog<ManagerDestination>(context:context,builder:(ctx)=>SimpleDialog(
       title:const Text('Unpublished changes'),
       children:[
-        ListTile(title:const Text('Trips and order'),subtitle:Text(provider.hasUnsavedChanges?'${provider.changes.length} changes · review before publishing':'No workspace changes'),
+        ListTile(title:const Text('Trips and order'),subtitle:Text(provider.hasUnsavedChanges?'${changes.length} edited trips${provider.orderChanged?" · order changed":""}':'No workspace changes'),
         onTap:()=>Navigator.pop(ctx,ManagerDestination.trips)),
+        for(final change in changes.entries)
+          ListTile(title:Text(provider.getTripById(change.key)?['title']?.toString()??change.key),
+            subtitle:Text(change.value.map((c)=>c.label).join(', '),maxLines:3,overflow:TextOverflow.ellipsis),
+            onTap:provider.getTripById(change.key)==null?null:(){editId=change.key;Navigator.pop(ctx,ManagerDestination.trips);}),
         for(final slot in slots)
           ListTile(leading:const Icon(Icons.edit_note),title:Text(slot.replaceAll('-', ' ')),
           subtitle:const Text('Local editor draft · publish separately'),
-          onTap:()=>Navigator.pop(ctx,switch(slot){
-           'homepage'=>ManagerDestination.homepage,'payments'=>ManagerDestination.payments,'shared-content'=>ManagerDestination.sharedContent,_=>ManagerDestination.trips})),
+          onTap:(){
+            if(slot.startsWith('trip:')) editId=slot.substring(5);
+            Navigator.pop(ctx,switch(slot){
+           'homepage'=>ManagerDestination.homepage,'payments'=>ManagerDestination.payments,'shared-content'=>ManagerDestination.sharedContent,_=>ManagerDestination.trips});}),
       ]));
-    if(target!=null && mounted) await _openDestination(target);
+    if(target!=null && mounted) {
+      await _openDestination(target);
+      if(mounted && editId!=null){
+        if(editId=='new'){_addNewTrip();}else{_editTrip(editId!);}
+      }
+    }
   }
 
   Widget _buildPublishBar(TripsProvider provider) {
@@ -490,7 +503,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
-                children: [status, const SizedBox(height: 8), action],
+                children: [InkWell(onTap:()=>_draftOverview(provider),child:status), const SizedBox(height: 8), action],
               )
             : Row(
                 children: [

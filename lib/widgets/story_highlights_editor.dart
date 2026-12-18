@@ -93,6 +93,7 @@ class StoryHighlightsEditor extends StatelessWidget {
                           icon: const Icon(Icons.upload),
                           label: const Text('Upload square photo'),
                         ),
+                        const Text('Square · 800 × 800 px. Keep faces centred for the circular frame.'),
                         OutlinedButton.icon(
                           onPressed: busy
                               ? null
