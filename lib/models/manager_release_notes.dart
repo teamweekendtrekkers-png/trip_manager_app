@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.89.0+111': [
+    'Review WhatsApp drafts for bookings, pickup reminders, balances and captain handovers before sharing.',
+    'Edit or disable templates under Check-in and share itineraries from Trips.',
+  ],
   '1.88.0+110': [
     'Tap the publish status on phones to see edited trips and changed fields.',
     'Open a trip directly from the draft overview and find Duplicate a departure under Check-in.',

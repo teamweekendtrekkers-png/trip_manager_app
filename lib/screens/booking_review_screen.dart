@@ -1,4 +1,5 @@
 import '../services/booking_review_filter.dart';
+import '../widgets/whatsapp_messages.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -548,6 +549,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                               SelectableText(
                                 'Phone: ${booking['phone']}\nEmail: ${booking['email']}\nTravellers: ${booking['travellers']}\nTrip total: ₹${booking['total_amount']}',
                               ),
+                              MessageButton.booking(booking,report),
                               if (report != null) ...[
                                 SelectableText(
                                   'Reported account: ${_account(booking)}\nAmount reported: ₹${report['amount']}\nTransaction ID: ${report['transactionId']}\n${report['type'] == 'half' ? '50% advance' : 'Full payment'}',

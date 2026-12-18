@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../widgets/whatsapp_messages.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -104,7 +105,8 @@ class _CheckInScreenState extends State<CheckInScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Text('Set up a departure', style: Theme.of(context).textTheme.titleLarge),
+              const Align(alignment:Alignment.centerLeft,child:MessageButton(label:'WhatsApp templates')),
+                Text('Set up a departure', style: Theme.of(context).textTheme.titleLarge),
               FilledButton.icon(
                 onPressed: () => openPickupOrganizer(context, {'create': '1'}),
                 icon: const Icon(Icons.add),

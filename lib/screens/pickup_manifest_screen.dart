@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../widgets/whatsapp_messages.dart';
 import 'captain_access_dialog.dart';
 import 'dart:io';
 import '../widgets/departure_readiness.dart';
@@ -549,6 +550,7 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
     final phoneSearch =
         digits.isNotEmpty && RegExp(r'^[+0-9 ()-]+$').hasMatch(query);
     final readiness = Readiness(rows);
+    final departure = departures.where((d)=>d.slug==selected).firstOrNull;
     final filtering = task != FollowUp.all || query.isNotEmpty || pickupFilter != null;
     final visibleRows = rows.where((row) {
       if (!task.matches(row)) return false;
@@ -859,6 +861,8 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                         icon: const Icon(Icons.link),
                         label: const Text('Copy check-in link'),
                       ),
+                    if(departure!=null && !busy && error==null)
+                      MessageButton.departure(departure.slug,departure.title,departure.date,counts:rows.isEmpty?null:readiness.handover('${departure.date} · ${departure.title}', stops)),
                   ],
                 ),
                 if (selected != null && updated != null)
@@ -971,6 +975,8 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                             subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                if(departure!=null && !busy && error==null)
+                                  MessageButton.departure(departure.slug,departure.title,departure.date,party:party,stop:stopLabels[id]),
                                 if (boarded(party) != null)
                                   Text('${boarded(party)} of ${size(party)} boarded'),
                                 if (FollowUp.due.matches(party))

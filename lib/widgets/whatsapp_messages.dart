@@ -1,0 +1,438 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+const messages = <String, String>{
+  'Booking confirmation':
+      'Hi {name}, your booking for {trip} on {date} is confirmed. Reference: {reference}. See you soon!',
+  'Booking enquiry':
+      'Hi {name}, we received your enquiry for {trip} on {date}. Reference: {reference}. We will check availability and get back to you.',
+  'Payment received':
+      'Hi {name}, we verified your payment of {paid} for {trip} on {date}. Reference: {reference}. Thank you!',
+  'Balance reminder':
+      'Hi {name}, the remaining balance for {trip} on {date} is {balance}. Please contact Team Weekend Trekkers if already paid.',
+  'Check-in link':
+      'Please check in for {trip} on {date}. Select your pickup point and enter your traveller details here: {link}',
+  'Pickup reminder':
+      'Hi {name}, your pickup for {trip} on {date} is at {stop} · {time}. Please arrive 15 minutes early. {map}',
+  'Packing checklist':
+      'For {trip} on {date}, open Things to carry and tick off each item as you pack: {link}',
+  'Itinerary and PDF':
+      'Explore {trip} here: {itinerary}\nOpen the trip page to download the itinerary PDF.',
+  'Departure reminder':
+      'Reminder for {trip} on {date}. Please check your pickup time and arrive 15 minutes early: {link}',
+  'Captain handover': 'Captain handover\n{counts}',
+  'Group announcement': 'Update for {trip} on {date}: {update}',
+  'Thank you':
+      'Thank you for joining Team Weekend Trekkers on {trip}! We hope to see you again soon.',
+  'Google review':
+      'Thanks for joining us on {trip}! Would you share your experience on Google? https://maps.app.goo.gl/6ZimFRc231p2BWMv6',
+  'Upcoming trips':
+      'Planning your next weekend? Browse upcoming departures: https://www.teamweekendtrekkers.com/trips.html',
+};
+
+final _slot = RegExp(r'\{([^{}]+)\}');
+String fillMessage(String template, Map<String, String> fields) =>
+    template.replaceAllMapped(_slot, (m) => fields[m[1]] ?? m[0]!);
+
+String? chatPhone(String raw) {
+  if (!RegExp(r'^\+?[0-9 ()-]+$').hasMatch(raw.trim())) return null;
+  var digits = raw.replaceAll(RegExp('[^0-9]'), '');
+  if (digits.length == 11 && digits.startsWith('0')) {
+    digits = digits.substring(1);
+  }
+  if (digits.length == 10 && !raw.trim().startsWith('+')) {
+    digits = '91' + digits;
+  }
+  return RegExp(r'^[1-9][0-9]{9,14}$').hasMatch(digits) ? digits : null;
+}
+
+const followUps = ['Thank you', 'Google review', 'Upcoming trips'];
+const departureMessages = [
+  'Check-in link',
+  'Packing checklist',
+  'Departure reminder',
+];
+
+class MessageButton extends StatelessWidget {
+  const MessageButton({
+    super.key,
+    this.phone,
+    this.fields = const {},
+    this.options = const [],
+    this.label = 'WhatsApp',
+  });
+  final String? phone;
+  final Map<String, String> fields;
+  final List<String> options;
+  final String label;
+
+  factory MessageButton.booking(Map booking, Map? report) {
+    final verified = booking['payment_review_status'] == 'verified';
+    return MessageButton(
+      phone: booking['phone']?.toString() ?? '',
+      fields: {
+        'name': booking['full_name']?.toString() ?? '',
+        'trip': booking['trip_name']?.toString() ?? '',
+        'date': booking['departure_label']?.toString() ?? '',
+        'reference': booking['booking_reference']?.toString() ?? '',
+        if (verified && report?['amount'] != null)
+          'paid': '₹${report!['amount']}',
+      },
+      options: [
+        if (verified && report?['amount'] != null) 'Payment received',
+        if (report == null && !verified) 'Booking enquiry',
+        if (verified &&
+            (booking['booking_status'] == 'confirmed' ||
+                booking['booking_status'] == null))
+          'Booking confirmation',
+        ...followUps,
+      ],
+    );
+  }
+
+  factory MessageButton.departure(
+    String slug,
+    String title,
+    String date, {
+    Map? party,
+    Map? stop,
+    String? counts,
+  }) {
+    final balance = party?['captain_balance_paise'] as int?;
+    final map = Uri.tryParse(stop?['map_url']?.toString() ?? '');
+    return MessageButton(
+      label: party == null ? 'WhatsApp departure' : 'WhatsApp',
+      phone: party == null ? null : party['phone']?.toString() ?? '',
+      fields: {
+        'trip': title,
+        'date': date,
+        'link': Uri.https('www.teamweekendtrekkers.com', '/pickup/', {
+          'trip': slug,
+        }).toString(),
+        if (counts != null) 'counts': counts,
+        if (party != null) 'name': party['lead_name'].toString(),
+        if (balance != null)
+          'balance': '₹${(balance / 100).toStringAsFixed(2)}',
+        if (stop != null) ...{
+          'stop': stop['name'].toString(),
+          'time': stop['pickup_time']?.toString() ?? '',
+          'map': [
+            stop['landmark']?.toString() ?? '',
+            if (map != null && map.scheme == 'https' && map.host.isNotEmpty)
+              map.toString(),
+          ].where((s) => s.isNotEmpty).join(' · '),
+        },
+      },
+      options: [
+        if (stop != null &&
+            party != null &&
+            (stop['pickup_time'] ?? '').toString().isNotEmpty)
+          'Pickup reminder',
+        if (balance != null && balance > 0) 'Balance reminder',
+        ...departureMessages,
+        if (counts != null) 'Captain handover',
+        if (party == null) 'Group announcement',
+        ...followUps,
+      ],
+    );
+  }
+  factory MessageButton.trip(Map trip) {
+    final slug = trip['publicSlug']?.toString().trim() ?? '';
+    final id = slug.isEmpty ? trip['id'].toString() : slug;
+    return MessageButton(
+      label: 'WhatsApp itinerary',
+      fields: {
+        'trip': trip['title']?.toString() ?? 'Trip',
+        'itinerary': RegExp(r'^[a-z0-9][a-z0-9_-]*$').hasMatch(id)
+            ? 'https://www.teamweekendtrekkers.com/trips/$id/'
+            : 'https://www.teamweekendtrekkers.com/trips.html',
+      },
+      options: const ['Itinerary and PDF', 'Upcoming trips'],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    icon: const Icon(Icons.chat_outlined, size: 18),
+    label: Text(label),
+    onPressed: () => open(context),
+  );
+  Future<void> open(BuildContext context) async {
+    try {
+      final box = await Hive.openBox<String>('whatsapp_templates_v1');
+      if (!context.mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => _Messages(source: this, box: box),
+        ),
+      );
+    } catch (_) {
+      if (context.mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open message templates on this device.'),
+          ),
+        );
+    }
+  }
+}
+
+class _Messages extends StatefulWidget {
+  const _Messages({required this.source, required this.box});
+  final MessageButton source;
+  final Box<String> box;
+  @override
+  State<_Messages> createState() => _MessageState();
+}
+
+class _MessageState extends State<_Messages> {
+  MessageButton get source => widget.source;
+  Box<String> get box => widget.box;
+  bool enabled(String key) => box.get('off:$key') != 'yes';
+  String template(String key) => box.get(key) ?? messages[key]!;
+  void notify(String text) {
+    if (mounted)
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> save(String key, String? text) async {
+    try {
+      if (text == null) {
+        await box.delete(key);
+      } else {
+        await box.put(key, text);
+      }
+      if (mounted) setState(() {});
+    } catch (_) {
+      notify('Could not save on this device.');
+    }
+  }
+
+  Future<void> edit(String key, {bool settings = false}) async {
+    if (!settings && key == 'Booking confirmation') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Has this trip booking been confirmed?'),
+          content: Text(
+            '${source.fields['name']} · ${source.fields['trip']} · ${source.fields['date']}\nCheck availability and confirmation separately from payment. This draft does not change the booking.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Yes, preview'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+    }
+    final text = TextEditingController(
+      text: settings
+          ? template(key)
+          : fillMessage(template(key), source.fields),
+    );
+    final tags = _slot.allMatches(messages[key]!).map((m) => m[0]!).toSet();
+    final phone = source.phone == null ? null : chatPhone(source.phone!);
+    final route = DialogRoute<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(settings ? 'Edit $key' : 'Review · $key'),
+        scrollable: true,
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                settings
+                    ? 'Saved on this device. Keep personal information out of templates.'
+                    : source.phone != null
+                    ? '${source.fields['name']} · ${source.phone}'
+                    : key == 'Captain handover'
+                    ? 'Choose only the assigned captain.'
+                    : 'Choose the intended chat in WhatsApp Business.',
+              ),
+              if (settings && tags.isNotEmpty)
+                SelectableText('Available fields: ${tags.join(' ')}'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: text,
+                minLines: 4,
+                maxLines: 10,
+                maxLength: 1500,
+                decoration: const InputDecoration(
+                  labelText: 'Message',
+                  alignLabelWithHint: true,
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (!settings)
+                Text(
+                  phone == null && source.phone != null
+                      ? 'Check the phone number. You can copy the draft.'
+                      : 'Check the details and recipient before sending. Only contact travellers who agreed to these messages.',
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          if (settings)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'reset'),
+              child: const Text('Restore default'),
+            ),
+          if (!settings)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'copy'),
+              child: const Text('Copy'),
+            ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: text,
+            builder: (_, value, child) {
+              final body = value.text.trim();
+              final invalid =
+                  body.isEmpty ||
+                  body.length > 1500 ||
+                  (settings
+                      ? _slot.allMatches(body).any((m) => !tags.contains(m[0]))
+                      : _slot.hasMatch(body)) ||
+                  (!settings && source.phone != null && phone == null);
+              return FilledButton(
+                onPressed: invalid
+                    ? null
+                    : () => Navigator.pop(ctx, settings ? 'save' : 'share'),
+                child: Text(
+                  settings
+                      ? 'Save template'
+                      : phone == null
+                      ? 'Choose chat'
+                      : 'Open WhatsApp',
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+    final result = await Navigator.of(context).push(route);
+    final body = text.text.trim();
+    route.completed.then((_) {
+      text.dispose();
+    });
+    if (!mounted || result == null) return;
+    if (settings) {
+      await save(key, result == 'reset' ? null : body);
+      return;
+    }
+    if (body.isEmpty || _slot.hasMatch(body)) {
+      notify('Replace all fields before copying.');
+      return;
+    }
+    try {
+      if (result == 'copy') {
+        await Clipboard.setData(ClipboardData(text: body));
+        notify('Message copied');
+        return;
+      }
+      if (phone == null) {
+        await Share.share(body);
+        return;
+      }
+      final uri = Uri.parse(
+        'https://wa.me/$phone?text=${Uri.encodeComponent(body)}',
+      );
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication))
+        notify('Could not open WhatsApp. Use Copy instead.');
+    } catch (_) {
+      notify('Could not share. Use Copy instead.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = source.options.isEmpty;
+    final keys = settings
+        ? messages.keys.toList()
+        : source.options.where(enabled).toList();
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(settings ? 'WhatsApp templates' : 'WhatsApp drafts'),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                settings
+                    ? 'Tap a template to edit it. Switch off messages you don’t use on this device.'
+                    : 'Review a draft, then send it yourself in WhatsApp Business. Nothing is sent automatically.',
+              ),
+              if (!settings)
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: MessageButton(label: 'Manage templates'),
+                ),
+              if (!settings && keys.isEmpty)
+                const Text(
+                  'All matching templates are off. Enable them in Manage templates.',
+                ),
+              for (final key in keys) ...[
+                if (settings &&
+                    [
+                      'Booking confirmation',
+                      'Check-in link',
+                      'Thank you',
+                    ].contains(key))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 18, bottom: 6),
+                    child: Text(
+                      key == 'Booking confirmation'
+                          ? 'Bookings & payments'
+                          : key == 'Check-in link'
+                          ? 'Departure & captain'
+                          : 'After the trip',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                Card(
+                  child: ListTile(
+                    title: Text(key),
+                    subtitle: Text(
+                      settings
+                          ? template(key)
+                          : fillMessage(template(key), source.fields),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () => edit(key, settings: settings),
+                    trailing: settings
+                        ? Switch(
+                            value: enabled(key),
+                            onChanged: (on) =>
+                                save('off:$key', on ? null : 'yes'),
+                          )
+                        : const Icon(Icons.chevron_right),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

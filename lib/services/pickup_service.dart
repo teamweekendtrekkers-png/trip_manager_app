@@ -184,7 +184,7 @@ class PickupService {
 
   Future<List<Map<String, dynamic>>> stops(String slug) =>
       _rows('pickup_stops', {
-        'select': 'id,name,pickup_time',
+        'select': 'id,name,pickup_time,landmark,map_url',
         'departure': 'eq.$slug',
         'order': 'position,id',
       }, private: true);

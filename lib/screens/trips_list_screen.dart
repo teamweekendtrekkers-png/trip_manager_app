@@ -11,6 +11,7 @@ import 'manager_tools_screen.dart';
 import '../widgets/change_review.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../widgets/whatsapp_messages.dart';
 import '../widgets/batch_editor.dart';
 import 'commerce_settings_screen.dart';
 import 'booking_review_screen.dart';
@@ -2688,6 +2689,8 @@ class _TripCard extends StatelessWidget {
                   onSelected: (value) {
                     if (value == 'duplicate') {
                       onDuplicate();
+                    } else if (value == 'whatsapp') {
+                      MessageButton.trip(trip).open(context);
                     } else if (value == 'departures') {
                       onDepartures();
                     } else if (value == 'quick') {
@@ -2717,6 +2720,13 @@ class _TripCard extends StatelessWidget {
                         contentPadding: EdgeInsets.zero,
                         leading: Icon(Icons.copy),
                         title: Text('Duplicate as draft'),
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'whatsapp',
+                      child: ListTile(
+                        leading: Icon(Icons.chat_outlined),
+                        title: Text('WhatsApp itinerary'),
                       ),
                     ),
                     const PopupMenuItem(
