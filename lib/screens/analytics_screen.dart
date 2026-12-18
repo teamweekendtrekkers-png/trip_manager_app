@@ -1,3 +1,4 @@
+import '../widgets/business_report.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/settings_provider.dart';
@@ -17,7 +18,7 @@ class AnalyticsScreen extends StatefulWidget {
   State<AnalyticsScreen> createState() => _AnalyticsScreenState();
 }
 
-enum _ReportView { overview, trips, departures, releases, traffic, demand, daily, checkout, team }
+enum _ReportView { overview, trips, departures, releases, traffic, demand, daily, checkout, insights, team }
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
   late final BookingReviewService service;
@@ -1083,6 +1084,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         (_ReportView.daily, 'By date'),
                         (_ReportView.demand, 'Demand'),
                         (_ReportView.checkout, 'Checkout'),
+                        (_ReportView.insights, 'Revenue & journeys'),
                         (_ReportView.team, 'Team follow-up'),
                       ])
                         ChoiceChip(
@@ -1282,6 +1284,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       ),
                     ]),
                   ],
+                  if (view == _ReportView.insights) BusinessReport(service,date(period.start),date(period.end),trip,device,key:ValueKey((period.start,period.end,trip,device,lastRefreshed))),
                   if (view == _ReportView.team) ...[
                     if (review is Map) paymentOutcomes(review),
                     section('Team payment review', [

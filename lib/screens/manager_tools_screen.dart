@@ -682,7 +682,7 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
     final saved = DraftStore.read(p.draftScope, 'workspace');
     return [
       const Text(
-        'Restore a version as a local draft. Review differences and publish separately; restoring never rewinds GitHub directly.',
+        'Restore a version as a local draft. Review differences and publish separately; or publish an earlier trip catalogue in a new commit.',
       ),
       if (saved != null)
         ListTile(
@@ -742,7 +742,7 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
                     final parsed = TripsParser.parseTripsDocument(file.content);
                     if (parsed.errors.isNotEmpty)
                       throw StateError(parsed.errors.join('\n'));
-                    if (mounted) await _restore(p, parsed.trips);
+                    if (mounted) await _restore(p, parsed.trips, published:true);
                   } catch (e) {
                     if (mounted) setState(() => error = e.toString());
                   } finally {
@@ -755,14 +755,15 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
 
   Future<void> _restore(
     TripsProvider p,
-    List<Map<String, dynamic>> trips,
+    List<Map<String, dynamic>> trips, {bool published=false}
   ) async {
+    var publishNow=false;
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Restore as draft?'),
+        title: const Text('Restore trip catalogue?'),
         content: const Text(
-          'Current edits will be replaced in the workspace. You can undo this action. Nothing will be published.',
+          'Restore draft replaces workspace edits only. Restore and publish replaces all live trips, dates and prices with this version in a new commit.',
         ),
         actions: [
           TextButton(
@@ -773,6 +774,7 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Restore draft'),
           ),
+          if(published && !p.hasUnsavedChanges && p.hasCompleteRemoteSnapshot) TextButton(onPressed:(){publishNow=true;Navigator.pop(ctx,true);},child:const Text('Restore and publish')),
         ],
       ),
     );
@@ -787,7 +789,13 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
         );
         return;
       }
+      if(publishNow && (p.hasUnsavedChanges || p.isLoading))return;
       p.restoreVersion(trips);
+      if(publishNow){
+        final saved=await p.saveTrips(commitMessage:'Restore earlier trip catalogue from published history');
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(saved.success?'Restored catalogue submitted for deployment':saved.error??'Publish failed. Review the draft.')));
+        return;
+      }
       await p.flushDraft();
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(

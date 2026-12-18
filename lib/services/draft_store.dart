@@ -43,6 +43,14 @@ abstract final class DraftStore {
     settings.branch,
     settings.tripsDataPath,
   ]);
+  static List<String> editorSlots(String scope) {
+    final prefix='$scope::';
+    return (_box?.keys.whereType<String>() ?? const <String>[])
+        .where((key)=>key.startsWith(prefix))
+        .map((key)=>key.substring(prefix.length))
+        .where((key)=>const {'payments','homepage','shared-content'}.contains(key)||key.startsWith('trip:'))
+        .toList()..sort();
+  }
   static String _key(String scope, String slot) => '$scope::$slot';
   static Map<String, dynamic>? read(String scope, String slot) {
     try {

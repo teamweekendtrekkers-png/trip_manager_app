@@ -391,6 +391,22 @@ class _TripsListScreenState extends State<TripsListScreen> {
     }
   }
 
+  Future<void> _draftOverview(TripsProvider provider) async {
+    final slots=DraftStore.editorSlots(provider.draftScope);
+    final target=await showDialog<ManagerDestination>(context:context,builder:(ctx)=>SimpleDialog(
+      title:const Text('Unpublished changes'),
+      children:[
+        ListTile(title:const Text('Trips and order'),subtitle:Text(provider.hasUnsavedChanges?'${provider.changes.length} changes · review before publishing':'No workspace changes'),
+        onTap:()=>Navigator.pop(ctx,ManagerDestination.trips)),
+        for(final slot in slots)
+          ListTile(leading:const Icon(Icons.edit_note),title:Text(slot.replaceAll('-', ' ')),
+          subtitle:const Text('Local editor draft · publish separately'),
+          onTap:()=>Navigator.pop(ctx,switch(slot){
+           'homepage'=>ManagerDestination.homepage,'payments'=>ManagerDestination.payments,'shared-content'=>ManagerDestination.sharedContent,_=>ManagerDestination.trips})),
+      ]));
+    if(target!=null && mounted) await _openDestination(target);
+  }
+
   Widget _buildPublishBar(TripsProvider provider) {
     final status = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -413,7 +429,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
               ? 'Load trips first'
               : (_publishedCommitSha ?? provider.lastPublishedCommit) != null
               ? 'Published · verify website'
-              : 'No unpublished changes',
+              : DraftStore.editorSlots(provider.draftScope).isNotEmpty ? 'Local editor drafts · Tap to review' : 'No unpublished changes',
           key: const Key('workspace-publish-state'),
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
@@ -442,7 +458,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
-            Expanded(child: status),
+            Expanded(child: InkWell(onTap:()=>_draftOverview(provider),child:status)),
             IconButton(
               key: const Key('workspace-publish'),
               tooltip:
@@ -478,7 +494,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
               )
             : Row(
                 children: [
-                  Expanded(child: status),
+                  Expanded(child: InkWell(onTap:()=>_draftOverview(provider),child:status)),
                   const SizedBox(width: 12),
                   action,
                 ],
@@ -925,6 +941,12 @@ class _TripsListScreenState extends State<TripsListScreen> {
       ),
       body: CallbackShortcuts(
         bindings: <ShortcutActivator, VoidCallback>{
+          if(isDesktop)...{
+            const SingleActivator(LogicalKeyboardKey.digit1, control:true):()=>_openDestination(ManagerDestination.dashboard),
+            const SingleActivator(LogicalKeyboardKey.digit2, control:true):()=>_openDestination(ManagerDestination.trips),
+            const SingleActivator(LogicalKeyboardKey.digit3, control:true):()=>_openDestination(ManagerDestination.bookingReview),
+            const SingleActivator(LogicalKeyboardKey.keyD, control:true, shift:true):()=>_draftOverview(context.read<TripsProvider>()),
+          },
           if (_workspace == ManagerDestination.trips)
             const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
                 _searchFocusNode.requestFocus(),

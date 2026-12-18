@@ -868,7 +868,7 @@ class _TripEditScreenState extends State<TripEditScreen>
                             const SizedBox(height: 16),
                             // Image Card
                             _buildSectionCard(
-                              title: 'Display Image — card 16:9 (1200×675 px)',
+                              title: 'Display Image — card 16:9 (1600×900 px)',
                               children: [
                                 TripCoverPicker(
                                   controller: _imageController,
@@ -1449,7 +1449,7 @@ class _TripEditScreenState extends State<TripEditScreen>
       'Price and discount': 'Date & Pricing',
       'Pickup locations': 'Boarding Locations',
       'Trip video, YouTube or Instagram Reel': 'Trip video',
-      'Photos': 'Display Image — card 16:9 (1200×675 px)',
+      'Photos': 'Display Image — card 16:9 (1600×900 px)',
       'Visibility': 'Visibility',
       'URL and booking cutoff': 'Website URL & Booking Cutoff',
       'Maximum travellers per booking': 'Trip Details',
@@ -1904,7 +1904,7 @@ class _TripEditScreenState extends State<TripEditScreen>
                 children: [
                   const Expanded(
                     child: Text(
-                      'Gallery Photos — 4:3 (1200×900 px)',
+                      'Gallery Photos — 4:3 (1600×1200 px)',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,

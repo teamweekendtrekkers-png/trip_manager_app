@@ -169,6 +169,23 @@ class BookingReviewService {
     return Map<String, dynamic>.from(result);
   }
 
+  Future<Map<String, dynamic>> businessReport({
+    required String start,
+    required String end,
+    String trip = '',
+    String device = '',
+  }) async {
+    final result = await _rpc('twt_business_report', {
+      'p_start': start,
+      'p_end': end,
+      'p_trip': trip,
+      'p_device': device,
+    });
+    if (result is! Map)
+      throw StateError('Analytics returned an invalid report.');
+    return Map<String, dynamic>.from(result);
+  }
+
   Future<void> review(
     Map<String, dynamic> booking,
     String status,

@@ -212,7 +212,7 @@ class PickupService {
     while (true) {
       final page = await _rows('pickup_checkins', {
         'select':
-            'departure,lead_name,phone,party_size,passenger_names,updated_at,pickup_departures(title,departure_date,open),pickup_stops(name)',
+            'departure,lead_name,phone,party_size,passenger_names,updated_at,pickup_departures(title,departure_date,open),pickup_stops(name),traveller_genders,boarded_count',
         'updated_at': 'not.is.null',
         'order': 'updated_at.desc,code',
         'limit': '200',

@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.87.0+109': [
+    'Choose separate trip card and trip page crops for each device.',
+    'Compare bookings and journeys, review traffic changes and export Excel reports.',
+    'Review local drafts, restore published trip catalogues and see boarding totals across departures.',
+  ],
   '1.86.0+108': [
     'Create captain logins directly from a departure in Check-in.',
     'Copy the captain link, reveal saved passwords and check access expiry.',

@@ -19,7 +19,19 @@ abstract final class TripCardSettings {
     'coverDesktop': ('Desktop', 'desktop', 1600, 1200),
   };
 
+  static const placementCovers = <String>{
+    'cardCoverSmallPhone',
+    'cardCoverLargePhone',
+    'cardCoverTablet',
+    'cardCoverDesktop',
+    'pageCoverSmallPhone',
+    'pageCoverLargePhone',
+    'pageCoverTablet',
+    'pageCoverDesktop',
+  };
+
   static const optionalFields = <String>{
+    ...placementCovers,
     'cardTitle',
     'cardImage',
     'coverSmallPhone',
@@ -46,7 +58,11 @@ abstract final class TripCardSettings {
   static List<String> selectedExperiencesFor(Map<String, dynamic> trip) {
     final values = trip['experiences'];
     if (values is List) {
-      return values.whereType<String>().where(experiences.containsKey).toSet().toList();
+      return values
+          .whereType<String>()
+          .where(experiences.containsKey)
+          .toSet()
+          .toList();
     }
     final legacy = trip['experience'];
     return legacy is String && experiences.containsKey(legacy) ? [legacy] : [];
@@ -60,7 +76,7 @@ abstract final class TripCardSettings {
   static String? fieldError(String field, Object? value) {
     if (value is! String) return '$field must be text.';
     final text = value.trim();
-    switch (field) {
+    switch (placementCovers.contains(field) ? 'coverDesktop' : field) {
       case 'cardFocalPoint':
       case 'imageFocalPoint':
         if (!['center', 'top', 'bottom', 'left', 'right'].contains(value)) {
@@ -78,7 +94,8 @@ abstract final class TripCardSettings {
           return 'Use an images/... path or a safe HTTPS image URL.';
         }
       case 'cardTitle':
-        if(text.length>80) return 'Display title must be at most 80 characters.';
+        if (text.length > 80)
+          return 'Display title must be at most 80 characters.';
       case 'cardSummary':
         if (text.length > 160) {
           return 'Card summary must be at most 160 characters.';
@@ -101,8 +118,11 @@ abstract final class TripCardSettings {
     if (trip.containsKey('experiences'))
       if (trip['experiences'] is! List)
         'experiences must be a list.'
-      else if ((trip['experiences'] as List).any((value) => value is! String || !experiences.containsKey(value)) ||
-          (trip['experiences'] as List).toSet().length != (trip['experiences'] as List).length ||
+      else if ((trip['experiences'] as List).any(
+            (value) => value is! String || !experiences.containsKey(value),
+          ) ||
+          (trip['experiences'] as List).toSet().length !=
+              (trip['experiences'] as List).length ||
           (trip['experiences'] as List).length > experiences.length)
         'Choose distinct supported experience categories.',
 

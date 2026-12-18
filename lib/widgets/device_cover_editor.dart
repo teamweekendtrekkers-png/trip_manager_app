@@ -42,13 +42,27 @@ class DeviceCoverEditor extends StatefulWidget {
 enum _CoverSource { upload, library, cropLibrary, current, defaultPhoto }
 
 class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
-  late String field = widget.slots.keys.first;
+  late String slot = widget.slots.keys.first;
+  String placement = '';
+  String keyFor(String prefix) =>
+      prefix.isEmpty ? slot : prefix + 'C' + slot.substring(1);
+  String get field => keyFor(placement);
+  (String, String, int, int) get dimensions {
+    final (name, folder, w, h) = widget.slots[slot]!;
+    return (name, folder, w, placement == 'card' ? w * 9 ~/ 16 : h);
+  }
+
+  String? selectedPath(String prefix) {
+    final path = widget.trip[keyFor(prefix)];
+    return path is String && path.isNotEmpty ? path : null;
+  }
+
   bool busy = false;
   final _savedPreviews = <String, Uint8List>{};
 
   Future<void> choose(_CoverSource source) async {
     final selected = field;
-    final (_, folder, width, height) = widget.slots[selected]!;
+    final (_, folder, width, height) = dimensions;
     final settings = context.read<SettingsProvider>().settings.copyWith();
     setState(() => busy = true);
     try {
@@ -98,7 +112,7 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
         builder: (_) => _CropDialog(
           bytes: bytes,
           ratio: width / height,
-          target: '${widget.slots[selected]!.$1} · $width × $height px',
+          target: '${dimensions.$1} · $width × $height px',
           save: (alignment, zoom) async {
             final cropped = await _crop(bytes, width, height, alignment, zoom);
             if (!mounted) throw StateError('Reopen this editor and try again.');
@@ -282,10 +296,12 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final (_, _, width, height) = widget.slots[field]!;
+    final (_, _, width, height) = dimensions;
     final divisor = width.gcd(height);
     final value = widget.trip[field];
     final deviceImage = value is String && value.isNotEmpty ? value : null;
+    final cardCover = selectedPath('card') ?? selectedPath('');
+    final pageCover = selectedPath('page') ?? selectedPath('');
     final gallery = (widget.trip['galleryImages'] as List? ?? [])
         .whereType<String>();
     final card = (widget.trip['cardImage']?.toString())?.trim() ?? '';
@@ -308,21 +324,45 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
                 for (final entry in widget.slots.entries)
                   ChoiceChip(
                     label: Text(entry.value.$1),
-                    selected: field == entry.key,
+                    selected: slot == entry.key,
                     selectedColor: colors.secondaryContainer,
                     onSelected: busy
                         ? null
-                        : (_) => setState(() => field = entry.key),
+                        : (_) => setState(() => slot = entry.key),
                   ),
               ],
             ),
             const SizedBox(height: 8),
+            if (widget.singlePreviewLabel == null) ...[
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final item in const {
+                    '': 'Shared',
+                    'card': 'Card only',
+                    'page': 'Page only',
+                  }.entries)
+                    ChoiceChip(
+                      label: Text(item.value),
+                      selected: placement == item.key,
+                      onSelected: busy
+                          ? null
+                          : (_) => setState(() => placement = item.key),
+                    ),
+                ],
+              ),
+              const Text(
+                'Card and page crops override the shared photo for this screen size.',
+              ),
+            ],
             Text(
               'Recommended: ${width ~/ divisor}:${height ~/ divisor} · $width × $height px',
             ),
             Text(
               deviceImage == null
-                  ? 'Using default covers'
+                  ? (placement.isNotEmpty && selectedPath('') != null
+                        ? 'Using shared cover'
+                        : 'Using default covers')
                   : 'Custom cover selected',
             ),
             const SizedBox(height: 8),
@@ -385,15 +425,15 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
                 else ...[
                   preview(
                     'Trip card',
-                    deviceImage ?? (card.isEmpty ? widget.defaultImage : card),
+                    cardCover ?? (card.isEmpty ? widget.defaultImage : card),
                     16 / 9,
-                    deviceImage == null ? widget.trip['cardFocalPoint'] : null,
+                    cardCover == null ? widget.trip['cardFocalPoint'] : null,
                   ),
                   preview(
                     'Trip page',
-                    deviceImage ?? gallery.firstOrNull ?? widget.defaultImage,
-                    width / height,
-                    deviceImage == null ? widget.trip['imageFocalPoint'] : null,
+                    pageCover ?? gallery.firstOrNull ?? widget.defaultImage,
+                    widget.slots[slot]!.$3 / widget.slots[slot]!.$4,
+                    pageCover == null ? widget.trip['imageFocalPoint'] : null,
                   ),
                 ],
               ],

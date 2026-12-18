@@ -368,7 +368,14 @@ class _DeploymentStatusScreenState extends State<DeploymentStatusScreen>
                   ],
                   const SizedBox(height: 16),
                   if (_monitorState?.run case final run?) _buildPublishReceipt(run),
-                  if (_builds.isNotEmpty) _buildBuildsHistory(),
+                  if (_builds.isNotEmpty) ...[
+                    Builder(builder: (_) {
+                      final times = _builds.where((r)=>r.isSuccess && r.name==_builds.first.name && (r.durationSecs??0)>0).take(9).map((r)=>r.durationSecs!).toList()..sort();
+                      if(times.length<3)return const SizedBox.shrink();
+                      return ListTile(leading:const Icon(Icons.timer_outlined),title:Text('Typical deployment · ${times[times.length~/2]}s'),subtitle:Text('Last ${times.length} successful runs · ${times.first}–${times.last}s'));
+                    }),
+                    _buildBuildsHistory(),
+                  ],
                   const SizedBox(height: 16),
                   if (_siteStatus != null) _buildSiteInfo(),
                   const SizedBox(height: 16),

@@ -50,7 +50,8 @@ void main() {
     expect(find.text('2 departures'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Second fixture');
     await tester.pumpAndSettle();
-    expect(find.textContaining('Closed trek'), findsOneWidget);
+    expect(find.descendant(of:find.byType(ExpansionTile), matching:find.textContaining('Closed trek')), findsOneWidget);
+    expect(find.textContaining('Closed trek'), findsNWidgets(2));
     expect(find.textContaining('Other trek'), findsNothing);
   });
   testWidgets('shows the selected departure and submitted traveller details', (

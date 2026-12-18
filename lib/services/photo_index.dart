@@ -47,6 +47,7 @@ class PhotoIndex {
         'image',
         'cardImage',
         ...TripCardSettings.deviceCovers.keys,
+        ...TripCardSettings.placementCovers,
       ]) {
         add(trip[field], PhotoUse(id, title, field));
       }
@@ -105,10 +106,12 @@ class PhotoIndex {
               'image',
               'cardImage',
               ...TripCardSettings.deviceCovers.keys,
+              ...TripCardSettings.placementCovers,
             ].contains(field) ||
             trip[field] != from)
           throw StateError('Photo changed');
-        if (TripCardSettings.deviceCovers.containsKey(field) &&
+        if ((TripCardSettings.deviceCovers.containsKey(field) ||
+                TripCardSettings.placementCovers.contains(field)) &&
             TripCardSettings.fieldError(field, to) != null)
           throw StateError('Invalid device cover');
         trip[field] = to;

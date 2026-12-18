@@ -713,6 +713,17 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                 ),
                 if (!busy && visibleRows.isEmpty && error == null)
                   const Text('No matching check-ins'),
+                if(widget.history && visibleRows.isNotEmpty)
+                  Card(child:ExpansionTile(title:const Text('Departure totals & boarding'),initiallyExpanded:true,children:[
+                  for(final slug in visibleRows.map((r)=>r['departure']).toSet())
+                    Builder(builder:(_){
+                      final group=visibleRows.where((r)=>r['departure']==slug).toList();
+                      final total=_total(group);
+                      final boarded=group.fold<int>(0,(n,r)=>n+((r['boarded_count'] as int?)??0));
+                      return ListTile(title:Text("${group.first['pickup_departures']?['title']??slug} · ${group.first['pickup_departures']?['departure_date']??''}"),
+                        subtitle:Text('${group.length} parties · $total travellers · '+(group.any((r)=>r['boarded_count']==null)?'Boarding unknown':'$boarded boarded · ${total-boarded} expected')));
+                    })
+                  ])),
                 for (final row in visibleRows)
                   Card(
                     child: ListTile(
@@ -725,6 +736,8 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                               ...(row['passenger_names'] as List? ?? []),
                               row['phone'],
                               row['pickup_stops']?['name'],
+                              "${row['party_size']} travelling · ${row['boarded_count']??'—'} boarded",
+                              (row['traveller_genders'] as List?)?.join(', '),
                             ]
                             .whereType<String>()
                             .where((s) => s.isNotEmpty)

@@ -71,7 +71,7 @@ class _PhotoLibraryState extends State<PhotoLibrary> {
                 builder: (ctx) => AlertDialog(
                   title: Text('Upload ${files.length} photos?'),
                   content: const Text(
-                    'Only upload public trip photos. Files are stored immediately. Choose a photo in an editor and publish to display it on the website.',
+                    'Trip card 16:9 · 1600 × 900 px. Gallery 4:3 · 1600 × 1200 px. Hero 16:7 · 1600 × 700 px. Story 1:1 · 800 × 800 px. Only upload public trip photos. Files are stored immediately. Choose a photo in an editor and publish to display it on the website.',
                   ),
                   actions: [
                     TextButton(
