@@ -478,6 +478,37 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     load();
   }
 
+  Widget checkoutActions() {
+    final actions = report?['booking_intent'] as Map? ?? const {};
+    return section('Checkout activity', [
+      const Text('Sessions per action. Leaving payment can include opening a UPI app.'),
+      const SizedBox(height: 8),
+      for (final (key, label) in const [
+        ('form_started', 'Started traveller details'),
+        ('pickup_selected', 'Selected pickup'),
+        ('companion_started', 'Started companion details'),
+        ('companion_complete', 'Completed companion details'),
+        ('contact_error', 'Contact validation error'),
+        ('age_error', 'Age validation error'),
+        ('pickup_error', 'Missing pickup'),
+        ('companion_error', 'Companion validation error'),
+        ('coupon_failed', 'Coupon rejected'),
+        ('form_under_1m', 'Completed form in under 1 minute'),
+        ('form_1_3m', 'Completed form in 1–3 minutes'),
+        ('form_over_3m', 'Completed form in 3 minutes or more'),
+        ('upi_opened', 'Tapped Open UPI app'),
+        ('payment_return', 'Returned to payment'),
+        ('payment_left', 'Left payment before submission'),
+      ])
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(label),
+          trailing: Text('${number(actions[key])}'),
+        ),
+    ]);
+  }
+
   Widget tripPageActions() {
     final actions = report?['booking_intent'] as Map? ?? const {};
     return section('Trip page actions', [
@@ -1175,6 +1206,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       ]),
                   ],
                   if (view == _ReportView.overview) tripPageActions(),
+                  if (view == _ReportView.overview) checkoutActions(),
                   if (view == _ReportView.releases) releaseComparison(),
                   if (view == _ReportView.departures) departureBreakdown(),
                   if (view == _ReportView.trips) tripBreakdown(),
