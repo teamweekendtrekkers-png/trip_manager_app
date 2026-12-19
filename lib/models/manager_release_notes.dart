@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.90.0+112': [
+    'See checkout progress, companion details and validation issues in Customer journey.',
+    'Compare completion times, UPI taps and payment returns by trip and device.',
+  ],
   '1.89.0+111': [
     'Review WhatsApp drafts for bookings, pickup reminders, balances and captain handovers before sharing.',
     'Edit or disable templates under Check-in and share itineraries from Trips.',
