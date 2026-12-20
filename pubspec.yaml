@@ -2,7 +2,7 @@ name: trip_manager_app
 description: "Trip Manager App for Team Weekend Trekkers - Manage trips from mobile"
 publish_to: 'none'
 
-version: 1.97.0+119
+version: 1.98.0+120
 
 environment:
   sdk: ^3.10.4
@@ -22,6 +22,7 @@ dependencies:
   dio: ^5.4.0
   
   # Local storage
+  flutter_secure_storage: ^10.0.0
   hive: ^2.2.3
   hive_flutter: ^1.1.0
   

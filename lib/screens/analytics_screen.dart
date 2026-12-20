@@ -21,7 +21,33 @@ class AnalyticsScreen extends StatefulWidget {
 enum _ReportView { overview, trips, departures, releases, traffic, demand, daily, checkout, insights, team }
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
+  static BookingReviewService? _journey;
   late final BookingReviewService service;
+  bool restoring = false;
+  bool retryRestore = false;
+
+  Future<void> resumeSession() async {
+    if (!mounted) return;
+    setState(() {
+      restoring = true;
+      error = null;
+    });
+    try {
+      final ready = await service.restore();
+      if (!mounted) return;
+      setState(() {
+        restoring = false;
+        retryRestore = false;
+      });
+      if (ready) await load();
+    } catch (_) {
+      if (mounted) setState(() {
+        restoring = false;
+        retryRestore = true;
+        error = 'Could not restore your session. Check your connection and retry.';
+      });
+    }
+  }
   final email = TextEditingController(), password = TextEditingController();
   bool busy = false;
   bool filtersOpen = true;
@@ -65,18 +91,23 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     super.initState();
     service =
         widget.service ??
-        BookingReviewService(
+        (_journey ??= BookingReviewService(
           GitHubService(settings: context.read<SettingsProvider>().settings),
-        );
-    if (service.signedIn)
+          store: JourneySessionStore(),
+        ));
+    if (service.signedIn) {
       WidgetsBinding.instance.addPostFrameCallback((_) => load());
+    } else if (service.store != null) {
+      restoring = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => resumeSession());
+    }
   }
 
   @override
   void dispose() {
     email.dispose();
     password.dispose();
-    service.dispose();
+    if (widget.service != null) service.dispose();
     super.dispose();
   }
 
@@ -119,6 +150,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       error = null;
     });
     try {
+      retryRestore = false;
       await service.signIn(email.text, password.text);
       password.clear();
       if (mounted) {
@@ -850,13 +882,27 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               onPressed: busy ? null : () => load(keepReport: true),
               icon: const Icon(Icons.refresh),
             ),
-          if (service.signedIn)
+          if (service.signedIn || retryRestore)
             TextButton(
               onPressed: busy
                   ? null
                   : () async {
-                      await service.signOut();
-                      if (mounted) setState(() => report = null);
+                      setState(() {
+                        busy = true;
+                        report = null;
+                        error = null;
+                        email.clear();
+                        password.clear();
+                      });
+                      try {
+                        await service.signOut();
+                        retryRestore = false;
+                      } catch (_) {
+                        retryRestore = true;
+                        if (mounted) setState(() => error = 'Could not clear the saved session. Please retry sign out.');
+                      } finally {
+                        if (mounted) setState(() => busy = false);
+                      }
                     },
               child: const Text('Sign out'),
             ),
@@ -868,7 +914,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              if (busy) const LinearProgressIndicator(),
+              if (busy || restoring) const LinearProgressIndicator(),
               if (error != null)
                 section(
                   report == null
@@ -886,7 +932,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                           ? null
                           : service.signedIn
                           ? () => load(keepReport: true)
-                          : signIn,
+                          : retryRestore ? resumeSession : signIn,
                       child: const Text('Try again'),
                     ),
                   ],
@@ -895,9 +941,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 Text(
                   'Updated ${TimeOfDay.fromDateTime(lastRefreshed!).format(context)} (local time)',
                 ),
-              if (!service.signedIn) ...[
+              if (restoring)
+                const Text('Restoring Customer Journey…')
+              else if (!service.signedIn) ...[
                 const Text(
-                  'Sign in with your booking administrator account to see aggregate analytics. Your password is not saved.',
+                  'Sign in with your booking administrator account. Customer Journey stays signed in on this device until you sign out. Your password is not saved.',
                 ),
                 TextField(
                   controller: email,

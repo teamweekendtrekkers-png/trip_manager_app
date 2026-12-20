@@ -16,7 +16,63 @@ class BookingConfig extends GitHubService {
     }),
   );
 }
+class MemoryJourney implements JourneySessionStore {
+  String? value;
+  @override
+  Future<String?> read() async => value;
+  @override
+  Future<void> save(String? token) async { value = token; }
+}
+
 void main() {
+  test('Journey restores after restart, retries expired access once and forgets on logout', () async {
+    final store = MemoryJourney();
+    var issued = 0;
+    BookingReviewService open() => BookingReviewService(BookingConfig(), store: store,
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/logout')) return http.Response('', 204);
+        if (request.url.path.endsWith('/token')) {
+          if (issued > 0) {
+            expect(jsonDecode(request.body), {'refresh_token': 'r$issued'});
+          }
+          issued++;
+          return http.Response(jsonEncode({
+            'access_token': 'a$issued', 'refresh_token': 'r$issued',
+            'user': {'app_metadata': {'trip_manager_admin': true}},
+          }), 200);
+        }
+        if (issued == 2) return http.Response('{}', 401);
+        expect(request.headers['Authorization'], 'Bearer a3');
+        return http.Response('[]', 200);
+      }));
+    final first = open();
+    expect(await first.restore(), isFalse);
+    await first.signIn('admin@example.com', 'example');
+    first.dispose();
+    expect(store.value, 'r1');
+    final second = open();
+    expect(await second.restore(), isTrue);
+    await second.load();
+    expect(store.value, 'r3');
+    await second.signOut();
+    expect(await second.restore(), isFalse);
+    expect(second.signedIn, isFalse);
+    second.dispose();
+  });
+
+  test('Temporary failure preserves refresh token and rejection clears it', () async {
+    final store = MemoryJourney()..value = 'saved';
+    var status = 503;
+    final service = BookingReviewService(BookingConfig(), store: store,
+      client: MockClient((_) async => http.Response('{}', status)));
+    await expectLater(service.restore(), throwsStateError);
+    expect(store.value, 'saved');
+    status = 400;
+    expect(await service.restore(), isFalse);
+    expect(store.value, isNull);
+    service.dispose();
+  });
+
   test('analytics requires admin login and sends only aggregate filters', () async {
     final service=BookingReviewService(BookingConfig(),client:MockClient((request) async {
       if(request.url.path=='/auth/v1/token') return http.Response(jsonEncode({'access_token':'session','user':{'app_metadata':{'trip_manager_admin':true}}}),200);
