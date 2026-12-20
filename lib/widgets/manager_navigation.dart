@@ -424,7 +424,7 @@ List<ManagerDestination> findManagerTools(String query) {
     ManagerDestination.batches: 'calendar upcoming dates preview',
     ManagerDestination.departureManagement:
         'availability sold out close reopen duplicate dates calendar',
-    ManagerDestination.checkIn: 'pickup captain passenger manifest weekly shared link check-in',
+    ManagerDestination.checkIn: 'pickup captain passenger manifest weekly shared link check-in roster balance rooms whatsapp messages',
     ManagerDestination.payments: 'upi qr discount coupon promo payment money',
     ManagerDestination.bookingReview:
         'customers travellers travelers booking confirm verify payment pending',
@@ -664,7 +664,7 @@ class ManagerGuideButton extends StatelessWidget {
         'Traveller check-in': [
           (
             'Create or review a pickup list',
-            'Check-in → Choose a task or pickup list',
+            'Check-in → Setup to create, Roster to review',
             ManagerDestination.checkIn,
             null,
           ),

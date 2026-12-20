@@ -5,6 +5,16 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:trip_manager_app/widgets/whatsapp_messages.dart';
 
 void main() {
+  testWidgets('message search filters the library and clears', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: WhatsAppLibrary(trips: [])));
+    await tester.enterText(find.byType(TextField), 'pickup delay');
+    await tester.pumpAndSettle();
+    expect(find.text('Pickup delay'), findsOneWidget);
+    expect(find.text('Booking steps'), findsNothing);
+    await tester.tap(find.byTooltip('Clear message search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome enquiry'), findsOneWidget);
+  });
   test('trip messages use the chosen itinerary and group drafts omit personal fields', () {
     final fields = MessageButton.trip({'publicSlug': 'sample', 'title': 'Hill walk'}).fields;
     final draft = fillMessage(messages['Booking steps']!, fields);

@@ -1,4 +1,10 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.96.0+118': [
+    'Filter Home by trips, travellers, website or workspace.',
+    'Open Check-in directly on the roster and search by trip or date.',
+    'Find setup, captain access and WhatsApp in separate tabs.',
+    'Search WhatsApp message titles and default wording.',
+  ],
   '1.95.0+117': [
     'Choose 2–30 seconds per homepage destination. The default is 3 seconds.',
     'Trip gallery timing stays independent.',

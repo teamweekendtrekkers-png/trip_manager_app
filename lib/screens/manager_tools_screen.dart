@@ -51,6 +51,7 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
   Map<String, dynamic>? homepage;
   String filter = '', error = '';
   bool busy = false;
+  String _area = 'All tools';
   @override
   void initState() {
     super.initState();
@@ -204,19 +205,23 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
         ),
       ),
       const SizedBox(height: 12),
+      Wrap(spacing: 6, runSpacing: 4, children: [
+        for (final item in const ['All tools','Trips & dates','Travellers','Website','Workspace'])
+          ChoiceChip(
+            label: Text(item),
+            selected: _area == item,
+            onSelected: (_) => setState(() => _area = _area == item ? 'All tools' : item),
+          ),
+      ]),
+      const SizedBox(height: 10),
+      if (_area == 'All tools') ...[
       ManagerShortcuts(key:ValueKey(p.draftScope),trips:p,go:go,edit:(id){
         final index=p.getTripIndexById(id);
         if(index==null)return;
         Navigator.push(context,MaterialPageRoute(builder:(_)=>TripEditScreen(trip:p.trips[index],index:index,initialSection:TripEditorSection.basics)));
       }),
-      const SizedBox(height:12),
-      _dashboardHeading('Update multiple trips'),
-      Wrap(spacing:8,runSpacing:6,children:[
-        FilledButton.tonalIcon(onPressed:p.isLoading?null:()=>editBatch(context,p),icon:const Icon(Icons.currency_rupee),label:const Text('Bulk prices')),
-        FilledButton.tonalIcon(onPressed:p.isLoading?null:()=>bulkDates(context,p),icon:const Icon(Icons.date_range),label:const Text('Bulk date edit')),
-        FilledButton.tonalIcon(onPressed:p.isLoading?null:()=>editBatch(context,p,visibility:true),icon:const Icon(Icons.visibility_outlined),label:const Text('Visibility')),
-        OutlinedButton.icon(onPressed:()=>go(ManagerDestination.departureManagement),icon:const Icon(Icons.calendar_month_outlined),label:const Text('Departure calendar')),
-      ]),
+      ],
+      if (_area == 'All tools') ...[
       const SizedBox(height:16),
       _dashboardHeading('Needs attention'),
       ManagerCardGrid(
@@ -252,6 +257,8 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
           ),
         ],
       ),
+      ],
+      if (_area == 'All tools' || _area == 'Trips & dates') ...[
       const SizedBox(height: 12),
       _dashboardHeading('Trip planning'),
       ManagerCardGrid(
@@ -287,6 +294,16 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
           ),
         ],
       ),
+      const SizedBox(height:12),
+      _dashboardHeading('Update multiple trips'),
+      Wrap(spacing:8,runSpacing:6,children:[
+        FilledButton.tonalIcon(onPressed:p.isLoading?null:()=>editBatch(context,p),icon:const Icon(Icons.currency_rupee),label:const Text('Bulk prices')),
+        FilledButton.tonalIcon(onPressed:p.isLoading?null:()=>bulkDates(context,p),icon:const Icon(Icons.date_range),label:const Text('Bulk date edit')),
+        FilledButton.tonalIcon(onPressed:p.isLoading?null:()=>editBatch(context,p,visibility:true),icon:const Icon(Icons.visibility_outlined),label:const Text('Visibility')),
+        OutlinedButton.icon(onPressed:()=>go(ManagerDestination.departureManagement),icon:const Icon(Icons.calendar_month_outlined),label:const Text('Departure calendar')),
+      ]),
+      ],
+      if (_area == 'All tools' || _area == 'Travellers') ...[
       const SizedBox(height: 12),
       _dashboardHeading('Bookings & travellers'),
       ManagerCardGrid(
@@ -307,6 +324,8 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
           ),
         ],
       ),
+      ],
+      if (_area == 'All tools' || _area == 'Website') ...[
       const SizedBox(height: 8),
       _dashboardHeading('Website & publishing'),
       _task(
@@ -354,6 +373,8 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
           ),
         ],
       ),
+      ],
+      if (_area == 'All tools' || _area == 'Workspace') ...[
       _dashboardHeading('Workspace at a glance'),
       const SizedBox(height: 12),
       if (recentRuns.isNotEmpty)
@@ -406,9 +427,11 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
         onPublish: () => go(ManagerDestination.deployment),
       ),
       const SizedBox(height: 12),
+      ],
+      if (_area == 'All tools' || _area == 'Trips & dates') ...[
       const SizedBox(height: 16),
       Text(
-        'Needs attention (${attention.length})',
+        'Trip fixes (${attention.length})',
         style: Theme.of(context).textTheme.titleLarge,
       ),
       if (attention.isEmpty)
@@ -484,6 +507,8 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
               ),
           ],
         ),
+      ],
+      if (_area == 'All tools' || _area == 'Workspace') ...[
       const SizedBox(height: 16),
       if (p.draftError != null)
         Text(
@@ -519,6 +544,8 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
           ),
         ],
       ),
+      ],
+      if (_area == 'All tools' || _area == 'Trips & dates') ...[
       Text(
         'Upcoming departures',
         style: Theme.of(context).textTheme.titleLarge,
@@ -552,7 +579,8 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
           subtitle: const Text('Add dates to an active trip to show it here.'),
           onTap: () => go(ManagerDestination.trips),
         ),
-      if (homepage != null)
+      ],
+      if ((_area == 'All tools' || _area == 'Website') && homepage != null)
         ExpansionTile(
           title: const Text('Website visibility details'),
           subtitle: const Text('Check which trips appear in Upcoming Batches'),

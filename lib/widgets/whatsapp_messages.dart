@@ -14,11 +14,20 @@ class WhatsAppLibrary extends StatefulWidget {
 
 class _WhatsAppLibraryState extends State<WhatsAppLibrary> {
   int selected = 0;
+  final filter = TextEditingController();
+  @override
+  void dispose() {
+    filter.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final trips = widget.trips;
     final fields = trips.isEmpty ? const <String,String>{} : MessageButton.trip(trips[selected]).fields;
+    final query = filter.text.trim().toLowerCase();
+    bool matches(String key) => key.toLowerCase().contains(query) ||
+        (messages[key] ?? '').toLowerCase().contains(query);
     return Scaffold(
       appBar: AppBar(title: const Text('WhatsApp copy & paste')),
       body: Center(child: ConstrainedBox(
@@ -46,21 +55,36 @@ class _WhatsAppLibraryState extends State<WhatsAppLibrary> {
                 if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Trip link copied')));
               },
             ),
+          TextField(
+            controller: filter,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Search messages, e.g. pickup',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: query.isEmpty ? null : IconButton(
+                tooltip: 'Clear message search',
+                icon: const Icon(Icons.clear),
+                onPressed: () => setState(filter.clear),
+              ),
+            ),
+          ),
           for (final group in const {
             'Enquiries & availability': ['Welcome enquiry','Trip quote','Private group request','Waitlist','Date change request'],
             'Trip details & booking': ['Booking steps', 'Itinerary and PDF', 'Upcoming trips'],
             'Check-in & pickup': ['Group welcome','Departure checklist','Meeting point','Check-in link','Group pickup','Packing checklist','Departure reminder','Balance instructions'],
             'On the trip': ['Meet the captain','Itinerary change','Stay information','Vehicle details','Pickup delay','Group announcement','Return journey'],
             'After the trip': [...followUps, 'Lost property'],
-          }.entries) ...[
+          }.entries.where((entry) => entry.value.any(matches))) ...[
             Padding(padding: const EdgeInsets.only(top: 16), child: Text(group.key, style: Theme.of(context).textTheme.titleMedium)),
-            for (final key in group.value)
+            for (final key in group.value.where(matches))
               ListTile(
                 title: Text(key),
                 trailing: const Icon(Icons.edit_outlined),
                 onTap: () => MessageButton(fields: fields, options: [key]).open(context),
               ),
           ],
+          if (query.isNotEmpty)
+            TextButton.icon(onPressed: () => setState(filter.clear), icon: const Icon(Icons.list), label: const Text('Show all messages')),
           const Text('For filled pickup times and check-in links, open Check-in and choose a departure. Send personal balances privately.'),
           const MessageButton(label: 'Manage templates'),
         ]),
