@@ -105,6 +105,16 @@ class _CheckInScreenState extends State<CheckInScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              OutlinedButton.icon(
+                icon: const Icon(Icons.chat_outlined),
+                label: const Text('WhatsApp copy & paste'),
+                onPressed: () {
+                  final trips = context.read<TripsProvider>().trips.toList();
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => WhatsAppLibrary(trips: trips),
+                  ));
+                },
+              ),
               const Align(alignment:Alignment.centerLeft,child:MessageButton(label:'WhatsApp templates')),
                 Text('Set up a departure', style: Theme.of(context).textTheme.titleLarge),
               FilledButton.icon(

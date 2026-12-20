@@ -47,10 +47,11 @@ class _WhatsAppLibraryState extends State<WhatsAppLibrary> {
               },
             ),
           for (final group in const {
+            'Enquiries & availability': ['Welcome enquiry','Trip quote','Private group request','Waitlist','Date change request'],
             'Trip details & booking': ['Booking steps', 'Itinerary and PDF', 'Upcoming trips'],
-            'Check-in & pickup': ['Check-in link','Group pickup','Packing checklist','Departure reminder','Balance instructions'],
-            'On the trip': ['Meet the captain','Vehicle details','Pickup delay','Group announcement','Return journey'],
-            'After the trip': followUps,
+            'Check-in & pickup': ['Group welcome','Departure checklist','Meeting point','Check-in link','Group pickup','Packing checklist','Departure reminder','Balance instructions'],
+            'On the trip': ['Meet the captain','Itinerary change','Stay information','Vehicle details','Pickup delay','Group announcement','Return journey'],
+            'After the trip': [...followUps, 'Lost property'],
           }.entries) ...[
             Padding(padding: const EdgeInsets.only(top: 16), child: Text(group.key, style: Theme.of(context).textTheme.titleMedium)),
             for (final key in group.value)
@@ -77,6 +78,17 @@ const messages = <String, String>{
       'Hi {name}, we verified your payment of {paid} for {trip} on {date}. Reference: {reference}. Thank you!',
   'Balance reminder':
       'Hi {name}, the remaining balance for {trip} on {date} is {balance}. Please contact Team Weekend Trekkers if already paid.',
+  'Welcome enquiry': 'Hi! Welcome to *Team Weekend Trekkers* 👋\nInterested in {trip}? Send your preferred departure date and number of travellers. We’ll check the available options.\n{itinerary}',
+  'Trip quote': '*{trip} · {date}*\nPrice per person: {price}\nFor {people} travellers: {total}\nPlease review what’s included and the cancellation terms before booking.\n{itinerary}',
+  'Private group request': 'Planning *{trip}* for your own group? Share your preferred dates, group size, starting city and any room preferences. We’ll put together an option for you.',
+  'Waitlist': 'We can’t confirm a place for *{trip}* on {date} yet. Would you like us to contact you if a spot opens, or check another date?\n{itinerary}',
+  'Date change request': 'We’ve received your request to move *{trip}* to {date}. We’ll check availability and any price difference. Please wait for written confirmation before changing your travel plans.',
+  'Group welcome': 'Welcome to the *{trip}* group! 🚌\nWe’ll post pickup and journey updates here. Please send payment details, ID documents and personal requests only in a private chat with the organiser.',
+  'Departure checklist': '*Ready for {trip}?*\n☐ Complete one check-in per booking\n☐ Confirm your stop and pickup time\n☐ Tick off Things to carry\n☐ Save your captain’s number\nCheck-in and packing list: {link}',
+  'Meeting point': '*{trip} · Meet at {stop} by {time}*\nMap: {map}\nPlease let the captain know privately if you’re running late.',
+  'Itinerary change': '*Route update · {trip}*\nChange: {update}\nNext meeting point: {stop} at {time}. Please acknowledge with a 👍 so we know you’ve seen this.',
+  'Stay information': '*{trip} · Stay details*\nProperty: {stay}\nMeeting time: {time}\nMap: {map}\nThe captain will share room assignments privately.',
+  'Lost property': 'Did you leave something behind on *{trip}*? Message us privately with a description and where you last saw it. Please don’t post personal documents in this group.',
   'Booking steps': 'Hi! Here’s how to book *{trip}* with Team Weekend Trekkers.\n\n1. Open {itinerary}\n2. Choose a departure and group size.\n3. Add each traveller’s details and pickup point.\n4. Check the total and follow the payment instructions.\n5. Submit the payment details and wait for our confirmation.',
   'Group pickup': '*{trip} · {date}*\n📍 {stop} · {time}\n{map}\nPlease arrive 15 minutes early. Call the captain if you need help finding the stop.',
   'Balance instructions': 'For *{trip}*, please check the amount already paid and the outstanding group balance. Choose UPI or cash if you have a balance. Send payment questions privately.',
@@ -122,6 +134,8 @@ String? chatPhone(String raw) {
 
 const followUps = ['Thank you', 'Google review', 'Upcoming trips'];
 const departureMessages = [
+  'Departure checklist',
+  'Group welcome',
   'Balance instructions',
   'Meet the captain',
   'Vehicle details',
@@ -239,6 +253,12 @@ class MessageButton extends StatelessWidget {
   Future<void> open(BuildContext context) async {
     try {
       final box = await Hive.openBox<String>('whatsapp_templates_v1');
+      final defaults = <String,String>{
+        for (final entry in messages.entries)
+          if (!box.containsKey('default:${entry.key}') || box.get('default:${entry.key}') != entry.value)
+            'default:${entry.key}': entry.value,
+      };
+      if (defaults.isNotEmpty) await box.putAll(defaults);
       if (!context.mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -268,7 +288,7 @@ class _MessageState extends State<_Messages> {
   MessageButton get source => widget.source;
   Box<String> get box => widget.box;
   bool enabled(String key) => box.get('off:$key') != 'yes';
-  String template(String key) => box.get(key) ?? messages[key]!;
+  String template(String key) => box.get(key) ?? box.get('default:$key') ?? messages[key]!;
   void notify(String text) {
     if (mounted)
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -470,6 +490,7 @@ class _MessageState extends State<_Messages> {
                 if (settings &&
                     [
                       'Booking confirmation',
+                      'Welcome enquiry',
                       'Check-in link',
                       'Thank you',
                     ].contains(key))
@@ -478,6 +499,8 @@ class _MessageState extends State<_Messages> {
                     child: Text(
                       key == 'Booking confirmation'
                           ? 'Bookings & payments'
+                          : key == 'Welcome enquiry'
+                          ? 'Trip planning & group updates'
                           : key == 'Check-in link'
                           ? 'Departure & captain'
                           : 'After the trip',

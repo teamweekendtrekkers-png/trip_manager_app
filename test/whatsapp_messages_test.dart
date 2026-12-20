@@ -5,6 +5,18 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:trip_manager_app/widgets/whatsapp_messages.dart';
 
 void main() {
+  test('trip messages use the chosen itinerary and group drafts omit personal fields', () {
+    final fields = MessageButton.trip({'publicSlug': 'sample', 'title': 'Hill walk'}).fields;
+    final draft = fillMessage(messages['Booking steps']!, fields);
+    expect(draft, contains('Hill walk'));
+    expect(draft, contains('/trips/sample/'));
+    expect(draft, isNot(contains('{')));
+    for (final key in departureMessages) {
+      expect(messages[key], isNotNull);
+      expect(messages[key], isNot(contains('{balance}')));
+      expect(messages[key], isNot(contains('{name}')));
+    }
+  });
   test('phones and values are normalized without recursive replacement', () {
     expect(chatPhone('099 999 99999'), '919999999999');
     expect(chatPhone('+44 7400 123456'), '447400123456');

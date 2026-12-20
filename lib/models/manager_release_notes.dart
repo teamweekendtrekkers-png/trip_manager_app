@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.93.0+115': [
+    'Open WhatsApp copy & paste from the toolbar or Check-in.',
+    'Choose a trip and adapt enquiry, itinerary, pickup and stay messages.',
+    'Keep your own template edits on this device.',
+  ],
   '1.92.0+114': [
     'Choose a trip in WhatsApp copy & paste for booking steps and everyday messages.',
     'Paste Google Maps links, copy review text and preview selected reviews.',
