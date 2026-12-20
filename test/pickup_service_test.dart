@@ -84,6 +84,10 @@ void main() {
     await tester.enterText(search, 'Missing traveller');
     await tester.pumpAndSettle();
     expect(find.text('No check-ins match your filters.'), findsOneWidget);
+    await tester.ensureVisible(find.text('Clear roster filters'));
+    await tester.tap(find.text('Clear roster filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fixture traveller · 3 travelling'), findsOneWidget);
   });
   test(
     'signs in separately and loads the selected departure’s private list',

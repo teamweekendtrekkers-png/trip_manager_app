@@ -113,6 +113,10 @@ void main() {
     await tester.tap(find.text('Yesterday (IST)'));
     await tester.pumpAndSettle();
     expect(service.selectedStart, service.selectedEnd);
+    await tester.tap(find.text('Report filters'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ActionChip, 'Yesterday'), findsNothing);
+    expect(service.selectedDevice, 'mobile');
     expect(find.text('Activity by hour (IST)'), findsOneWidget);
   });
 
@@ -139,6 +143,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.selectedDevice, 'mobile');
     expect(service.selectedStart, service.selectedEnd);
+    await tester.tap(find.text('Report filters'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ActionChip, 'Yesterday'), findsNothing);
+    expect(service.selectedDevice, 'mobile');
     await tester.tap(find.widgetWithText(ChoiceChip, 'By trip'));
     await tester.pumpAndSettle();
     expect(find.text('Booking funnel by trip'), findsOneWidget);

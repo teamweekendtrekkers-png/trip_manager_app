@@ -109,6 +109,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    if (provider.isConfigured) ...[
                     Wrap(spacing: 8, runSpacing: 4, children: [
                       for (final entry in _sections.entries)
                         ActionChip(
@@ -122,6 +123,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                     ]),
                     const SizedBox(height: 8),
+                    ],
                     const AppVersionCard(),
                     ManagerSetupChecklist(
                       configured: provider.isConfigured,
@@ -137,7 +139,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onPublish: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => DeploymentStatusScreen(savedCommitSha: context.read<TripsProvider?>()?.lastPublishedCommit))),
                     ),
                     // GitHub Configuration Card
-                    SizedBox(key: _sections['Connection'], height: 8),
+                    SizedBox(key: _sections['Connection'], height: 0),
                     _buildCard(
                       title: 'GitHub Configuration',
                       icon: Icons.code,
