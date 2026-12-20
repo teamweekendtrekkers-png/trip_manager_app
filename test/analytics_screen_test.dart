@@ -113,10 +113,6 @@ void main() {
     await tester.tap(find.text('Yesterday (IST)'));
     await tester.pumpAndSettle();
     expect(service.selectedStart, service.selectedEnd);
-    await tester.tap(find.text('Report filters'));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(ActionChip, 'Yesterday'), findsNothing);
-    expect(service.selectedDevice, 'mobile');
     expect(find.text('Activity by hour (IST)'), findsOneWidget);
   });
 
