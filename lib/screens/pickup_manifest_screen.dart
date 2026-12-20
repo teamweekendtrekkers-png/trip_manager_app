@@ -353,11 +353,26 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
     });
   }
 
+  String _groupPayment(Map<String, dynamic> party) {
+    final paid = party['reported_paid_paise'] as int?;
+    final due = party['captain_balance_paise'] as int?;
+    final method = party['balance_method'] == 'upi' ? 'UPI' : party['balance_method'] == 'cash' ? 'Cash' : 'Method unknown';
+    return [
+      if (paid != null) 'Reported paid ${rupees(paid)}',
+      if (due == null) 'Balance unknown',
+      if (due == 0) 'Paid in full',
+      if (due != null && due > 0) 'Collect ${rupees(due)} · $method',
+      if (paid != null && due != null) 'Group total ${rupees(paid + due)}',
+      if (party['balance_override'] != null) 'Balance locked by manager'
+      else if (paid != null) 'Self-reported',
+    ].join(' · ');
+  }
+
   Future<void> _editCaptainDetails(Map<String, dynamic> party) async {
     final slug = selected;
     if (slug == null) return;
     final form = GlobalKey<FormState>();
-    final savedBalance = party['captain_balance_paise'] as int?;
+    final savedBalance = party['balance_override'] as int?;
     int? balance = savedBalance;
     var room = party['captain_room'] as String? ?? '';
     var request = party['captain_request'] as String? ?? '';
@@ -374,6 +389,10 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(party['lead_name']?.toString() ?? ''),
+                  Text(_groupPayment(party)),
+                  if (party['reported_balance_paise'] != null)
+                    Text('Reported balance ${rupees(party["reported_balance_paise"] as int)}'),
+                  const SizedBox(height: 12),
                   TextFormField(
                     initialValue: savedBalance == null
                         ? ''
@@ -382,9 +401,10 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                       decimal: true,
                     ),
                     decoration: const InputDecoration(
-                      labelText: 'Balance to collect (₹)',
+                      labelText: 'Override group balance (₹)',
                       helperText:
-                          'Total for this party. Leave blank if unknown.',
+                          'Enter 0 for paid. An amount locks the balance. Clear to unlock.',
+                      helperMaxLines: 3,
                     ),
                     validator: (value) {
                       final text = (value ?? '').trim();
@@ -979,8 +999,7 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                                   MessageButton.departure(departure.slug,departure.title,departure.date,party:party,stop:stopLabels[id]),
                                 if (boarded(party) != null)
                                   Text('${boarded(party)} of ${size(party)} boarded'),
-                                if (FollowUp.due.matches(party))
-                                  Text('Collect ${rupees(party["captain_balance_paise"] as int)}'),
+                                Text(_groupPayment(party)),
                                 if (!FollowUp.rooms.matches(party))
                                   Text('Room · ${party["captain_room"]}'),
                                 if (FollowUp.requests.matches(party))

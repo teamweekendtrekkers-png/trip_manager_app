@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.91.0+113': [
+    'Review group payments and planned UPI or cash collections in Check-in.',
+    'Override a balance in Captain details or clear the override to unlock it.',
+  ],
   '1.90.0+112': [
     'See checkout progress, companion details and validation issues in Customer journey.',
     'Compare completion times, UPI taps and payment returns by trip and device.',

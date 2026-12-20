@@ -195,14 +195,18 @@ class PickupService {
     for (var offset = 0; ; offset += pageSize) {
       final page = await _rows('pickup_checkins', {
         'select':
-            'code,lead_name,phone,party_size,stop,passenger_names,captain_balance_paise,captain_room,captain_request,boarded_count',
+            'code,lead_name,phone,party_size,stop,passenger_names,reported_paid_paise,reported_balance_paise,balance_method,captain_balance_paise,captain_room,captain_request,boarded_count',
         'departure': 'eq.$slug',
         'updated_at': 'not.is.null',
         'order': 'code',
         'limit': '$pageSize',
         'offset': '$offset',
       }, private: true);
-      rows.addAll(page);
+      rows.addAll(page.map((row) => <String, dynamic>{
+        ...row,
+        'balance_override': row['captain_balance_paise'],
+        'captain_balance_paise': row['captain_balance_paise'] ?? row['reported_balance_paise'],
+      }));
       if (page.length < pageSize) return rows;
     }
   }
