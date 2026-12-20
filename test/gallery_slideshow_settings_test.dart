@@ -17,6 +17,16 @@ void main() {
           data['tripGallery']);
     }
   });
+  test('homepage slider defaults to three and accepts two independently', () {
+    final data = HomepageConfig.initial().toJson();
+    expect(data['destinationSlider']['intervalSeconds'], 3);
+    data['destinationSlider']['intervalSeconds'] = 2;
+    final saved = HomepageConfig.parse(jsonEncode(data)).toJson();
+    expect(saved['destinationSlider']['intervalSeconds'], 2);
+    expect(saved['tripGallery']['intervalSeconds'], 3);
+    data['destinationSlider']['intervalSeconds'] = 1;
+    expect(() => HomepageConfig.parse(jsonEncode(data)), throwsFormatException);
+  });
   test('destination slider has independent on/off and timing settings', () {
     final data = HomepageConfig.initial().toJson();
     data['destinationSlider'] = {'autoSlide': false, 'intervalSeconds': 8};

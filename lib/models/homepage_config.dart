@@ -31,7 +31,7 @@ class HomepageConfig {
     'storyHighlights': {'enabled': false, 'items': <Object>[]},
     'pages': websitePagesDefaults,
     'tripGallery': {'autoSlide': true, 'intervalSeconds': 3},
-    'destinationSlider': {'autoSlide': true, 'intervalSeconds': 5},
+    'destinationSlider': {'autoSlide': true, 'intervalSeconds': 3},
     'calendarHolidays': [
       {'date': '2026-12-25', 'name': 'Christmas Day'},
       {'date': '2027-01-01', 'name': 'New Year’s Day'},
@@ -215,7 +215,7 @@ class HomepageConfig {
     }
     for (final section in ['tripGallery', 'destinationSlider']) {
       final gallery = data[section] as Map;
-      final minimum = section == 'tripGallery' ? 2 : 3;
+      const minimum = 2;
       if (gallery['autoSlide'] is! bool ||
           gallery['intervalSeconds'] is! int ||
           (gallery['intervalSeconds'] as int) < minimum ||

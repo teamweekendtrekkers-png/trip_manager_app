@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.95.0+117': [
+    'Choose 2–30 seconds per homepage destination. The default is 3 seconds.',
+    'Trip gallery timing stays independent.',
+  ],
   '1.94.0+116': [
     'New trips and blank departure cities default to Bengaluru.',
     'Choose a departure city or type another city in the website card editor.',

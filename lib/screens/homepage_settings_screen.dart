@@ -1668,9 +1668,10 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                                 as int,
                         decoration: const InputDecoration(
                           labelText: 'Time per destination',
+                          helperText: 'Homepage trips · Default 3 seconds',
                         ),
                         items: [
-                          for (var seconds = 3; seconds <= 30; seconds++)
+                          for (var seconds = 2; seconds <= 30; seconds++)
                             DropdownMenuItem(
                               value: seconds,
                               child: Text('$seconds seconds'),
