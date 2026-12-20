@@ -404,12 +404,16 @@ void main() {
     expect(finder.hitTestable(), findsOneWidget);
   }
 
-  testWidgets('legacy trip save does not populate optional card defaults', (
+  testWidgets('legacy trip save defaults only the departure city', (
     tester,
   ) async {
     final provider = await openEditor(tester);
     await save(tester);
     for (final field in TripCardSettings.optionalFields) {
+      if (field == 'departureCity') {
+        expect(provider.trips.single[field], 'Bengaluru');
+        continue;
+      }
       expect(provider.trips.single.containsKey(field), isFalse, reason: field);
     }
     expect(tester.takeException(), isNull);

@@ -1711,9 +1711,10 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                             _draft!['tripGallery']['intervalSeconds'] as int,
                         decoration: const InputDecoration(
                           labelText: 'Time per photo',
+                          helperText: 'All trip galleries · Default 3 seconds',
                         ),
                         items: [
-                          for (var seconds = 3; seconds <= 30; seconds++)
+                          for (var seconds = 2; seconds <= 30; seconds++)
                             DropdownMenuItem(
                               value: seconds,
                               child: Text('$seconds seconds'),

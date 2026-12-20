@@ -30,7 +30,7 @@ class HomepageConfig {
     'version': 1,
     'storyHighlights': {'enabled': false, 'items': <Object>[]},
     'pages': websitePagesDefaults,
-    'tripGallery': {'autoSlide': true, 'intervalSeconds': 5},
+    'tripGallery': {'autoSlide': true, 'intervalSeconds': 3},
     'destinationSlider': {'autoSlide': true, 'intervalSeconds': 5},
     'calendarHolidays': [
       {'date': '2026-12-25', 'name': 'Christmas Day'},
@@ -215,12 +215,13 @@ class HomepageConfig {
     }
     for (final section in ['tripGallery', 'destinationSlider']) {
       final gallery = data[section] as Map;
+      final minimum = section == 'tripGallery' ? 2 : 3;
       if (gallery['autoSlide'] is! bool ||
           gallery['intervalSeconds'] is! int ||
-          (gallery['intervalSeconds'] as int) < 3 ||
+          (gallery['intervalSeconds'] as int) < minimum ||
           (gallery['intervalSeconds'] as int) > 30) {
-        throw const FormatException(
-          'Gallery slideshow needs an on/off choice and an interval from 3 to 30 seconds.',
+        throw FormatException(
+          'Gallery slideshow needs an on/off choice and an interval from $minimum to 30 seconds.',
         );
       }
       }

@@ -1097,7 +1097,7 @@ void main() {
     await tester.tap(find.text('Trip photo slideshow and timing'));
     await tester.pumpAndSettle();
     await tapKey(tester, 'gallery-auto-slide');
-    await tapKey(tester, 'gallery-interval-5');
+    await tapKey(tester, 'gallery-interval-3');
     await tester.tap(find.text('7 seconds').last);
     await tester.pumpAndSettle();
     await publish(tester);

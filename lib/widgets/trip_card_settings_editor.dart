@@ -64,7 +64,23 @@ class _TripCardSettingsEditorState extends State<TripCardSettingsEditor> {
         ),
         decoration: InputDecoration(
           labelText: label,
-          helperText: hint,
+          helperText: field == 'departureCity' && (widget.trip[field] ?? '').toString().trim().isEmpty
+              ? 'City missing. Saving will use Bengaluru.'
+              : hint,
+          suffixIcon: field == 'departureCity'
+              ? PopupMenuButton<String>(
+                  tooltip: 'Choose departure city',
+                  icon: const Icon(Icons.arrow_drop_down),
+                  onSelected: (city) {
+                    _controllers[field]!.text = city;
+                    widget.onChanged(field, city);
+                  },
+                  itemBuilder: (_) => [
+                    for (final city in ['Bengaluru', 'Mysuru', 'Chennai', 'Hyderabad', 'Mumbai', 'Pune'])
+                      PopupMenuItem(value: city, child: Text(city)),
+                  ],
+                )
+              : null,
           helperMaxLines: 3,
           border: const OutlineInputBorder(),
         ),
@@ -166,7 +182,7 @@ class _TripCardSettingsEditorState extends State<TripCardSettingsEditor> {
             _text(
               'departureCity',
               'Departure city',
-              'Optional, up to 80 characters. Enter the actual departure city.',
+              'Default Bengaluru. Choose from the list or type another city.',
             ),
             FormField<String>(
               key: const Key('trip-card-experience'),

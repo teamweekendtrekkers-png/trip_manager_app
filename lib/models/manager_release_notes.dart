@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.94.0+116': [
+    'New trips and blank departure cities default to Bengaluru.',
+    'Choose a departure city or type another city in the website card editor.',
+    'Choose 2–30 seconds per trip gallery photo. The default is 3 seconds.',
+  ],
   '1.93.0+115': [
     'Open WhatsApp copy & paste from the toolbar or Check-in.',
     'Choose a trip and adapt enquiry, itinerary, pickup and stay messages.',

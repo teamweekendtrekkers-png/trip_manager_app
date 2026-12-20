@@ -267,6 +267,9 @@ class _TripEditScreenState extends State<TripEditScreen>
       TripPricing.forEditor(widget.trip ?? _getDefaultTrip()),
     );
 
+    if ((_tripData['departureCity'] ?? '').toString().trim().isEmpty) {
+      _tripData['departureCity'] = 'Bengaluru';
+    }
     _slugController = TextEditingController(
       text:
           _tripData['publicSlug']?.toString() ??
@@ -364,6 +367,7 @@ class _TripEditScreenState extends State<TripEditScreen>
       'difficulty': 'Moderate',
       'groupSize': '',
       'pickupPoint': 'Bangalore',
+      'departureCity': 'Bengaluru',
       'featured': false,
       'isActive': true,
       'badge': 'Trek',
@@ -3324,7 +3328,9 @@ class _TripEditScreenState extends State<TripEditScreen>
     _tripData['bestTime'] = _bestTimeController.text;
     _tripData['duration'] = _durationController.text;
     _tripData['availableDates'] = normalizedDates;
-    // Do not populate optional card fields on legacy trips unless edited.
+    if ((_tripData['departureCity'] ?? '').toString().trim().isEmpty) {
+      _tripData['departureCity'] = 'Bengaluru';
+    }
     for (final field in TripCardSettings.optionalFields) {
       if (_tripData[field] is String) {
         _tripData[field] = (_tripData[field] as String).trim();
