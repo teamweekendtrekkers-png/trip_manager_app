@@ -452,8 +452,12 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
           ] else if (widget.pickupManifest)
             ..._pickupList()
           else ...[
+            Text('Booking queue', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
             TextField(
               controller: search,
+              textInputAction: TextInputAction.search,
+              onChanged: (_) => setState(() {}),
               enabled: !busy,
               decoration: InputDecoration(
                 labelText: 'Find booking, customer, phone or transaction ID',
@@ -502,7 +506,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                   : '${queueTotal!} matching bookings',
               key: const Key('booking-results-count'),
             ),
-            if (accountFilter!='All accounts'||search.text.isNotEmpty || filter != BookingReviewFilter.all)
+            if (allPages || accountFilter!='All accounts'||search.text.isNotEmpty || filter != BookingReviewFilter.all)
               TextButton.icon(
                 key: const Key('clear-booking-filters'),
                 onPressed: busy
@@ -513,12 +517,15 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                           accountFilter='All accounts';
                           search.clear();
                         });
-                        _load(pageOffset: 0);
+                        _load(pageOffset: 0, includeAll: false);
                       },
                 icon: const Icon(Icons.filter_alt_off),
                 label: const Text('Clear search & filters'),
               ),
+            const Divider(height: 24),
+            Text('Payment totals', style: Theme.of(context).textTheme.titleMedium),
             _accountSummary(),
+            const Divider(height: 24),
             if (visibleBookings.isEmpty && !busy)
               ListTile(
                 title: const Text('No bookings found'),

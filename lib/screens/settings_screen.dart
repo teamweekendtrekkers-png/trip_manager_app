@@ -22,6 +22,10 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _sections = {
+    for (final name in const ['Connection', 'Website', 'Appearance', 'Help'])
+      name: GlobalKey(),
+  };
   final _connectionKey = GlobalKey();
   final _tokenFocus = FocusNode();
   late TextEditingController _tokenController;
@@ -102,9 +106,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1000),
-                child: ListView(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
-                  children: [
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Wrap(spacing: 8, runSpacing: 4, children: [
+                      for (final entry in _sections.entries)
+                        ActionChip(
+                          label: Text(entry.key),
+                          onPressed: () {
+                            final target = entry.value.currentContext;
+                            if (target != null) Scrollable.ensureVisible(target,
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero : const Duration(milliseconds: 200));
+                          },
+                        ),
+                    ]),
+                    const SizedBox(height: 8),
                     const AppVersionCard(),
                     ManagerSetupChecklist(
                       configured: provider.isConfigured,
@@ -120,6 +137,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onPublish: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => DeploymentStatusScreen(savedCommitSha: context.read<TripsProvider?>()?.lastPublishedCommit))),
                     ),
                     // GitHub Configuration Card
+                    SizedBox(key: _sections['Connection'], height: 8),
                     _buildCard(
                       title: 'GitHub Configuration',
                       icon: Icons.code,
@@ -241,6 +259,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 16),
                     // Contact Info Card with Sync Button
+                    SizedBox(key: _sections['Website'], height: 8),
                     _buildCard(
                       title: 'Website Contact & Payment',
                       icon: Icons.web,
@@ -399,6 +418,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 16),
 
                     // App Settings Card
+                    SizedBox(key: _sections['Appearance'], height: 8),
                     _buildCard(
                       title: 'App Settings',
                       icon: Icons.settings,
@@ -414,6 +434,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 16),
 
                     // Help Card
+                    SizedBox(key: _sections['Help'], height: 8),
                     _buildCard(
                       title: 'Help & Info',
                       icon: Icons.help,
@@ -518,14 +539,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Version info
-                    Center(
-                      child: Text(
-                        'Trip Manager v1.2.0',
-                        style: TextStyle(color: Colors.grey[500], fontSize: 12),
-                      ),
-                    ),
-                  ],
+                  ]),
                 ),
               ),
             ),

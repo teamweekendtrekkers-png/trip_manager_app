@@ -784,6 +784,8 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                     ),
                   ),
               ] else ...[
+                if (departures.isNotEmpty)
+                  Text('Departure tools', style: Theme.of(context).textTheme.titleMedium),
                 for (final trip in departures.where((d) => d.slug == selected))
                   Wrap(
                     children: [
@@ -829,8 +831,10 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                             _run(_loadList);
                           },
                   ),
+                const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
+                  runSpacing: 8,
                   children: [
                     if (selected != null)
                       FilledButton.icon(
@@ -911,6 +915,7 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                             ),
                     ),
                   ),
+                  const SizedBox(height: 12),
                   if (stops.isNotEmpty)
                     DropdownButtonFormField<String>(
                       key: ValueKey(pickupFilter),
@@ -938,6 +943,16 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                       }),
                     ),
                 ],
+                if (filtering)
+                  Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+                    icon: const Icon(Icons.filter_alt_off_outlined),
+                    label: const Text('Clear roster filters'),
+                    onPressed: () => setState(() {
+                      rosterSearch.clear();
+                      pickupFilter = null;
+                      task = FollowUp.all;
+                    }),
+                  )),
                 if (filtering && visibleRows.isEmpty && rows.isNotEmpty)
                   const ListTile(
                     title: Text('No check-ins match your filters.'),

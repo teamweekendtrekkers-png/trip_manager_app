@@ -24,6 +24,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   late final BookingReviewService service;
   final email = TextEditingController(), password = TextEditingController();
   bool busy = false;
+  bool filtersOpen = true;
   String? error;
   Map<String, dynamic>? report;
   int days = 30;
@@ -938,7 +939,17 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   ),
                   const SizedBox(height: 20),
                 ],
-                Text('Report filters', style: Theme.of(context).textTheme.titleMedium),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.tune),
+                  title: const Text('Report filters'),
+                  subtitle: filtersOpen ? null : Text(
+                    '${dateLabels.formatShortDate(range.start)} – ${dateLabels.formatShortDate(range.end)} · IST\n'
+                    '${trip.isEmpty ? "All trips" : trip} · ${device.isEmpty ? "All devices" : device}'),
+                  trailing: Icon(filtersOpen ? Icons.expand_less : Icons.expand_more),
+                  onTap: () => setState(() => filtersOpen = !filtersOpen),
+                ),
+                if (filtersOpen) ...[
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
@@ -957,6 +968,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     ActionChip(
                       label: const Text('7 days'),
                       onPressed: busy ? null : () => applyQuickFilter(periodDays: 7),
+                    ),
+                    ActionChip(
+                      label: const Text('Last 30 days'),
+                      onPressed: busy ? null : () => applyQuickFilter(periodDays: 30),
                     ),
                     FilterChip(
                       label: const Text('Mobile only'),
@@ -1074,6 +1089,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 Text(
                   '${dateLabels.formatShortDate(range.start)} – ${dateLabels.formatShortDate(range.end)} · IST',
                 ),
+                ],
                 if (trip.isNotEmpty ||
                     device.isNotEmpty ||
                     custom != null ||

@@ -145,6 +145,8 @@ class _CommerceSettingsScreenState extends State<CommerceSettingsScreen>
   final instructions = TextEditingController();
   String? error;
   bool busy = false;
+  String area = 'All settings';
+  bool showArea(String name) => area == 'All settings' || area == name;
   bool dirty = false;
   @override
   void initState() {
@@ -485,6 +487,16 @@ class _CommerceSettingsScreenState extends State<CommerceSettingsScreen>
                         ),
                       ),
                       const SizedBox(height: 16),
+                      Wrap(spacing: 8, runSpacing: 4, children: [
+                        for (final name in const ['All settings', 'Trip routing', 'UPI & QR', 'Coupons', 'Preview'])
+                          ChoiceChip(
+                            label: Text(name),
+                            selected: area == name,
+                            onSelected: busy ? null : (_) => setState(() => area = name),
+                          ),
+                      ]),
+                      const SizedBox(height: 12),
+                      if (showArea('Trip routing')) ...[
                       _assignments(),
                       PaymentOptionsEditor(
                         payment: config!['payment'] as Map<String, dynamic>,
@@ -496,6 +508,8 @@ class _CommerceSettingsScreenState extends State<CommerceSettingsScreen>
                         onChanged: () => _changed(() {}),
                       ),
                       const SizedBox(height: 16),
+                      ],
+                      if (showArea('UPI & QR')) ...[
                       _profiles(),
                       const SizedBox(height: 16),
                       TextField(
@@ -594,6 +608,8 @@ class _CommerceSettingsScreenState extends State<CommerceSettingsScreen>
                       ),
                       const SizedBox(height: 16),
                       const Divider(),
+                      ],
+                      if (showArea('Coupons')) ...[
                       SwitchListTile(
                         title: const Text('Show coupon entry at checkout'),
                         subtitle: const Text(
@@ -636,6 +652,7 @@ class _CommerceSettingsScreenState extends State<CommerceSettingsScreen>
                         icon: const Icon(Icons.add),
                         label: const Text('Create coupon'),
                       ),
+                      ],
                       const SizedBox(height: 20),
                       const Text(
                         'Customer preview',

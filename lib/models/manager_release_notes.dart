@@ -1,4 +1,10 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.97.0+119': [
+    'Switch between trip routing, UPI and QR, coupons and preview.',
+    'Clear check-in filters together and reset booking searches to page one.',
+    'Collapse Customer Journey filters while keeping the date range visible.',
+    'Jump to connection, website, appearance and help settings.',
+  ],
   '1.96.0+118': [
     'Filter Home by trips, travellers, website or workspace.',
     'Open Check-in directly on the roster and search by trip or date.',
