@@ -4,6 +4,70 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+class WhatsAppLibrary extends StatefulWidget {
+  const WhatsAppLibrary({super.key, required this.trips});
+  final List<Map<String, dynamic>> trips;
+
+  @override
+  State<WhatsAppLibrary> createState() => _WhatsAppLibraryState();
+}
+
+class _WhatsAppLibraryState extends State<WhatsAppLibrary> {
+  int selected = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final trips = widget.trips;
+    final fields = trips.isEmpty ? const <String,String>{} : MessageButton.trip(trips[selected]).fields;
+    return Scaffold(
+      appBar: AppBar(title: const Text('WhatsApp copy & paste')),
+      body: Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          const Text('Choose a trip, open a message and replace any {fields}. Copy it or choose a chat after reviewing.'),
+          const SizedBox(height: 16),
+          if (trips.isNotEmpty)
+            DropdownButtonFormField<int>(
+              isExpanded: true, initialValue: selected,
+              decoration: const InputDecoration(labelText: 'Trip'),
+              items: [
+                for (var i = 0; i < trips.length; i++)
+                  DropdownMenuItem(value: i, child: Text(trips[i]['title'].toString(), overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: (i) { if (i != null) setState(() => selected = i); },
+            ),
+          if (fields.containsKey('itinerary'))
+            ListTile(
+              title: const Text('Copy trip link'),
+              subtitle: Text(fields['itinerary']!),
+              trailing: const Icon(Icons.copy),
+              onTap: () async {
+                await Clipboard.setData(ClipboardData(text: fields['itinerary']!));
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Trip link copied')));
+              },
+            ),
+          for (final group in const {
+            'Trip details & booking': ['Booking steps', 'Itinerary and PDF', 'Upcoming trips'],
+            'Check-in & pickup': ['Check-in link','Group pickup','Packing checklist','Departure reminder','Balance instructions'],
+            'On the trip': ['Meet the captain','Vehicle details','Pickup delay','Group announcement','Return journey'],
+            'After the trip': followUps,
+          }.entries) ...[
+            Padding(padding: const EdgeInsets.only(top: 16), child: Text(group.key, style: Theme.of(context).textTheme.titleMedium)),
+            for (final key in group.value)
+              ListTile(
+                title: Text(key),
+                trailing: const Icon(Icons.edit_outlined),
+                onTap: () => MessageButton(fields: fields, options: [key]).open(context),
+              ),
+          ],
+          const Text('For filled pickup times and check-in links, open Check-in and choose a departure. Send personal balances privately.'),
+          const MessageButton(label: 'Manage templates'),
+        ]),
+      )),
+    );
+  }
+}
+
 const messages = <String, String>{
   'Booking confirmation':
       'Hi {name}, your booking for {trip} on {date} is confirmed. Reference: {reference}. See you soon!',
@@ -13,8 +77,15 @@ const messages = <String, String>{
       'Hi {name}, we verified your payment of {paid} for {trip} on {date}. Reference: {reference}. Thank you!',
   'Balance reminder':
       'Hi {name}, the remaining balance for {trip} on {date} is {balance}. Please contact Team Weekend Trekkers if already paid.',
+  'Booking steps': 'Hi! Here’s how to book *{trip}* with Team Weekend Trekkers.\n\n1. Open {itinerary}\n2. Choose a departure and group size.\n3. Add each traveller’s details and pickup point.\n4. Check the total and follow the payment instructions.\n5. Submit the payment details and wait for our confirmation.',
+  'Group pickup': '*{trip} · {date}*\n📍 {stop} · {time}\n{map}\nPlease arrive 15 minutes early. Call the captain if you need help finding the stop.',
+  'Balance instructions': 'For *{trip}*, please check the amount already paid and the outstanding group balance. Choose UPI or cash if you have a balance. Send payment questions privately.',
+  'Meet the captain': 'Welcome to *{trip}*! Your trip captain is {captain}. For pickup help, call {contact}.',
+  'Vehicle details': '*{trip} · {date}*\nLook for {vehicle} at {stop}. Please check the vehicle number with the captain before boarding.',
+  'Pickup delay': '*Pickup update · {trip}*\nWe now expect to reach {stop} at {time}. Sorry for the delay. Please stay near the pickup point and watch this chat for updates.',
+  'Return journey': '*Return journey · {trip}*\nPlease meet at {stop} by {time}. Check your bags, chargers and valuables before leaving.',
   'Check-in link':
-      'Please check in for {trip} on {date}. Select your pickup point and enter your traveller details here: {link}',
+      '👋 *{trip} · {date}*\nOne person per booking, please check in for the whole group. Add traveller details, choose your pickup and confirm the group payment amounts.\n{link}',
   'Pickup reminder':
       'Hi {name}, your pickup for {trip} on {date} is at {stop} · {time}. Please arrive 15 minutes early. {map}',
   'Packing checklist':
@@ -28,7 +99,7 @@ const messages = <String, String>{
   'Thank you':
       'Thank you for joining Team Weekend Trekkers on {trip}! We hope to see you again soon.',
   'Google review':
-      'Thanks for joining us on {trip}! Would you share your experience on Google? https://maps.app.goo.gl/6ZimFRc231p2BWMv6',
+      'Thanks for joining us on {trip}! What stood out, and what could we improve? We’d love your honest review on Google. https://maps.app.goo.gl/6ZimFRc231p2BWMv6',
   'Upcoming trips':
       'Planning your next weekend? Browse upcoming departures: https://www.teamweekendtrekkers.com/trips.html',
 };
@@ -51,6 +122,11 @@ String? chatPhone(String raw) {
 
 const followUps = ['Thank you', 'Google review', 'Upcoming trips'];
 const departureMessages = [
+  'Balance instructions',
+  'Meet the captain',
+  'Vehicle details',
+  'Pickup delay',
+  'Return journey',
   'Check-in link',
   'Packing checklist',
   'Departure reminder',

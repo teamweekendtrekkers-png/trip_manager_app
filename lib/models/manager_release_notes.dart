@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.92.0+114': [
+    'Choose a trip in WhatsApp copy & paste for booking steps and everyday messages.',
+    'Paste Google Maps links, copy review text and preview selected reviews.',
+    'Manage group payments and balance overrides in Check-in.',
+  ],
   '1.91.0+113': [
     'Review group payments and planned UPI or cash collections in Check-in.',
     'Override a balance in Captain details or clear the override to unlock it.',

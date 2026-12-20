@@ -1,3 +1,6 @@
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../models/homepage_sections.dart';
 import 'inline_formatting.dart';
 import 'google_review_controls.dart';
 import 'package:flutter/material.dart';
@@ -34,6 +37,54 @@ class HomepageSectionsEditor extends StatelessWidget {
       maxLines: lines,
       decoration: InputDecoration(
         labelText: label,
+        helperMaxLines: 2,
+        suffixIcon: prefix.startsWith('section-reviews') &&
+                ['googleMapsUrl', 'name', 'text', 'date', 'photo'].contains(field)
+            ? Builder(builder: (inner) {
+                final state = inner.findAncestorStateOfType<FormFieldState<String>>();
+                final link = field == 'googleMapsUrl';
+                final current = values[field] as String;
+                return PopupMenuButton<String>(
+                  tooltip: 'Paste, copy or open',
+                  icon: const Icon(Icons.content_paste),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'paste', child: Text(link ? 'Paste Maps link' : 'Paste')),
+                    if (current.isNotEmpty)
+                      PopupMenuItem(value: 'copy', child: Text(link ? 'Copy link' : 'Copy')),
+                    if (link && HomepageSections.safeGoogleMapsUrl(current))
+                      const PopupMenuItem(value: 'open', child: Text('Open Google Maps')),
+                  ],
+                  onSelected: (action) async {
+                    final messenger = ScaffoldMessenger.of(inner);
+                    try {
+                      if (action == 'open') {
+                        if (!await launchUrl(Uri.parse(current))) throw StateError('open');
+                        return;
+                      }
+                      if (action == 'copy') {
+                        await Clipboard.setData(ClipboardData(text: current));
+                        if (inner.mounted) messenger.showSnackBar(const SnackBar(content: Text('Copied')));
+                        return;
+                      }
+                      var value = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim() ?? '';
+                      if (!inner.mounted || state == null) return;
+                      if (link) {
+                        value = RegExp(r'https://[^\s]+').allMatches(value)
+                            .map((m) => m.group(0)!)
+                            .firstWhere(HomepageSections.safeGoogleMapsUrl, orElse: () => '');
+                      }
+                      if (value.isEmpty) {
+                        messenger.showSnackBar(SnackBar(content: Text(link ? 'Copy a Google Maps share link first.' : 'Copy some text first.')));
+                        return;
+                      }
+                      state.didChange(value);
+                    } catch (_) {
+                      if (inner.mounted) messenger.showSnackBar(const SnackBar(content: Text('Try copying or pasting manually.')));
+                    }
+                  },
+                );
+              })
+            : null,
         border: const OutlineInputBorder(),
       ),
       onChanged: (value) {
@@ -168,6 +219,20 @@ class HomepageSectionsEditor extends StatelessWidget {
       ]);
     }
     final items = section['items'] as List;
+    if (name == 'reviews') {
+      widgets.insert(2, FilledButton.icon(
+        icon: const Icon(Icons.add_comment_outlined),
+        label: const Text('Add latest review'),
+        onPressed: items.length >= 30 ? null : () {
+          items.insert(0, <String, dynamic>{
+            'id': 'custom-${DateTime.now().microsecondsSinceEpoch}',
+            'visible': false, 'name': '', 'date': '', 'rating': 5,
+            'text': '', 'photo': '', 'googleMapsUrl': '',
+          });
+          onChanged();
+        },
+      ));
+    }
     for (var index = 0; index < items.length; index++) {
       final item = items[index] as Map;
       final id = item['id'] as String;
@@ -181,7 +246,10 @@ class HomepageSectionsEditor extends StatelessWidget {
             title: Text(
               '${index + 1}. ${item['name'] == '' ? 'New review' : item['name'] ?? item['title'] ?? item['label']}',
             ),
-            subtitle: Text(item['visible'] == true ? 'Shown' : 'Hidden'),
+            initiallyExpanded: name == 'reviews' && index == 0 && item['name'] == '',
+            subtitle: name == 'reviews'
+                ? Text("${item['visible'] == true ? 'Shown' : 'Hidden'} · ${item['rating']} ★ · ${item['text']}", maxLines: 2, overflow: TextOverflow.ellipsis)
+                : Text(item['visible'] == true ? 'Shown' : 'Hidden'),
             childrenPadding: const EdgeInsets.all(12),
             children: [
               SwitchListTile(
@@ -321,11 +389,14 @@ class HomepageSectionsEditor extends StatelessWidget {
         ),
       );
     }
+    if (name == 'reviews' && items.isNotEmpty && items.first['id'].toString().startsWith('custom-')) {
+      widgets.insert(3, widgets.removeAt(widgets.length - items.length));
+    }
     widgets.add(
       OutlinedButton.icon(
         key: ValueKey('$prefix-add'),
         icon: const Icon(Icons.add),
-        label: Text(name == 'reviews' ? 'Add review' : 'Add item'),
+        label: Text(name == 'reviews' ? 'Add review at end' : 'Add item'),
         onPressed: items.length >= (name == 'reviews' ? 30 : 8)
             ? null
             : () {

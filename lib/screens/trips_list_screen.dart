@@ -759,6 +759,13 @@ class _TripsListScreenState extends State<TripsListScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'WhatsApp copy & paste',
+            icon: const Icon(Icons.chat_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => WhatsAppLibrary(trips: provider.trips.toList()),
+            )),
+          ),
           if (isDesktop)
             IconButton(
               onPressed: () => _openDestination(ManagerDestination.dashboard),
