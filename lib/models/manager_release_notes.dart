@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.100.0+122': [
+    'Customer Journey filters and revenue reports show published trip names.',
+  ],
   '1.99.0+121': [
     'Reorder pinned Home tools with arrows and browse shortcuts by task.',
     'Open bookings, check-in, payments and Customer Journey from Travellers.',

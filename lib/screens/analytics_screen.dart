@@ -76,6 +76,15 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         end: today,
       );
   String trip = '', device = '';
+  String tripLabel(String id) {
+    if (id == 'retired-day-trip-2026') return 'Archived day trip (2026)';
+    for (final entry in widget.catalogue) {
+      if (entry['id'] != id) continue;
+      final title = (entry['title'] ?? entry['name'] ?? '').toString().trim();
+      if (title.isNotEmpty) return title;
+    }
+    return id.replaceAll('-', ' ');
+  }
   DateTimeRange? custom;
   DateTime get today {
     final ist = DateTime.now().toUtc().add(
@@ -365,10 +374,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
   Widget departureBreakdown() {
     final departures = rows('departure_opportunities').toList();
-    final titles = {
-      for (final entry in widget.catalogue)
-        entry['id']?.toString(): (entry['title'] ?? entry['name'])?.toString(),
-    };
+
     if (_sortDeparturesByDemand) {
       departures.sort((a, b) => number(b['selected']).compareTo(number(a['selected'])));
     }
@@ -387,7 +393,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(
-            "${titles[row['trip_id']] ?? row['trip_id'].toString().replaceAll('-', ' ')} · ${row['day']}",
+            "${tripLabel(row['trip_id'].toString())} · ${row['day']}",
           ),
           subtitle: Text(
             "${row['device']} · ${row['selected']} selected · ${row['checkout']} opened checkout · "
@@ -465,9 +471,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       for (final row in trips)
         ListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text((catalogue[row['trip_id']]?['title'] ??
-              catalogue[row['trip_id']]?['name'] ??
-              row['trip_id'].toString().replaceAll('-', ' ')).toString()),
+          title: Text(tripLabel(row['trip_id'].toString())),
           subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (usable(row)) ...[
               Text('${lost(row)} of ${base(row)} stopped (${percent(lost(row), base(row))})${base(row) < 20 ? " · Small sample" : ""}',
@@ -993,7 +997,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   title: const Text('Report filters'),
                   subtitle: filtersOpen ? null : Text(
                     '${dateLabels.formatShortDate(range.start)} – ${dateLabels.formatShortDate(range.end)} · IST\n'
-                    '${trip.isEmpty ? "All trips" : trip} · ${device.isEmpty ? "All devices" : device}'),
+                    '${trip.isEmpty ? "All trips" : tripLabel(trip)} · ${device.isEmpty ? "All devices" : device}'),
                   trailing: Icon(filtersOpen ? Icons.expand_less : Icons.expand_more),
                   onTap: () => setState(() => filtersOpen = !filtersOpen),
                 ),
@@ -1094,7 +1098,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                 DropdownMenuItem(
                                   value: id,
                                   child: Text(
-                                    id.replaceAll('-', ' '),
+                                    tripLabel(id),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -1380,7 +1384,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       ),
                     ]),
                   ],
-                  if (view == _ReportView.insights) BusinessReport(service,date(period.start),date(period.end),trip,device,key:ValueKey((period.start,period.end,trip,device,lastRefreshed))),
+                  if (view == _ReportView.insights) BusinessReport(service,date(period.start),date(period.end),trip,device,tripLabel:tripLabel,key:ValueKey((period.start,period.end,trip,device,lastRefreshed))),
                   if (view == _ReportView.team) ...[
                     if (review is Map) paymentOutcomes(review),
                     section('Team payment review', [

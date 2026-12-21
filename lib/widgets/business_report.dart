@@ -30,10 +30,12 @@ class BusinessReport extends StatefulWidget {
     this.end,
     this.trip,
     this.device, {
+    this.tripLabel,
     super.key,
   });
   final BookingReviewService service;
   final String start, end, trip, device;
+  final String Function(String)? tripLabel;
   @override
   State<BusinessReport> createState() => _BusinessReportState();
 }
@@ -76,7 +78,7 @@ class _BusinessReportState extends State<BusinessReport> {
       book.rename(book.getDefaultSheet()!, 'Summary');
       book['Summary'].appendRow([
         TextCellValue(range),
-        TextCellValue(widget.trip),
+        TextCellValue(widget.tripLabel?.call(widget.trip) ?? widget.trip),
         TextCellValue(widget.device),
         TextCellValue(
           'Bookings include all devices. Verified INR is booking value.',
@@ -172,6 +174,19 @@ class _BusinessReportState extends State<BusinessReport> {
               groups['Trip value']?.sort(
                 (a, b) => (b['bookings'] as int).compareTo(a['bookings']),
               );
+            }
+          }
+          // Join by stable IDs first. Only change labels in the display/export copy.
+          final label = widget.tripLabel;
+          if (label != null) {
+            for (final key in ['Trip conversion', 'Trip value', 'Views vs bookings', 'Anonymous timelines']) {
+              final rows = groups[key];
+              if (rows == null) continue;
+              final field = key == 'Anonymous timelines' ? 'trip' : 'label';
+              groups[key] = [
+                for (final row in rows)
+                  {...row, if (row[field] is String) field: label(row[field])},
+              ];
             }
           }
           final scheduled = (d['scheduled'] as List? ?? []).cast<Map>();
