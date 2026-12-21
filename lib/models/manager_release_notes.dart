@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.101.0+123': [
+    'New trips and copies get readable IDs based on the trip name.',
+    'Data Health flags IDs that may no longer match their trip.',
+  ],
   '1.100.0+122': [
     'Customer Journey filters and revenue reports show published trip names.',
   ],

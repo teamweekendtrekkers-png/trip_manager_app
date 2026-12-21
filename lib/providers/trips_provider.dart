@@ -1,3 +1,4 @@
+import '../services/trip_identity.dart';
 import '../services/trip_date_utils.dart';
 import '../services/trip_batch.dart';
 import 'dart:async';
@@ -1048,7 +1049,7 @@ class TripsProvider extends ChangeNotifier {
     final original = getTripById(id);
     if (original == null) return null;
     final copy = _copyTrips([original]).single;
-    final newId = 'trip_${DateTime.now().microsecondsSinceEpoch}';
+    final newId = TripIdentity.suggest("${original['title'] ?? id} copy", _trips);
     copy
       ..['id'] = newId
       ..['publicSlug'] = newId

@@ -1,3 +1,4 @@
+import '../services/trip_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/trips_provider.dart';
@@ -137,6 +138,15 @@ class _DataHealthScreenState extends State<DataHealthScreen> {
     for (final trip in trips) {
       final id = trip['id']?.toString() ?? '';
       idCounts[id] = (idCounts[id] ?? 0) + 1;
+      final title = (trip['title'] ?? trip['name'] ?? '').toString();
+      if (TripIdentity.needsReview(id, title)) {
+        issues.add(HealthIssue(
+          severity: HealthSeverity.warning,
+          title: 'Review trip ID',
+          tripId: id,
+          description: '“$title” uses “$id”. Check the name and reporting history before changing any links. Create a new trip for a different destination.',
+        ));
+      }
     }
     for (final entry in idCounts.entries) {
       if (entry.value > 1) {

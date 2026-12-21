@@ -18,6 +18,7 @@ import 'dart:io';
 import '../widgets/device_cover_editor.dart';
 import '../widgets/trip_editor_sections.dart';
 import 'commerce_settings_screen.dart';
+import '../services/trip_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -204,6 +205,7 @@ class _TripEditScreenState extends State<TripEditScreen>
   @override
   void applyDocument(Map<String, dynamic> value) {
     _tripData = TripContentSettings.copy(value);
+    _customSlug = value['publicSlug'] != null && value['publicSlug'] != value['id'];
     _availableDates = List<String>.from(value['availableDates'] ?? []);
     for (final entry in _textFields.entries)
       entry.value.text = value[entry.key]?.toString() ?? '';
@@ -257,6 +259,13 @@ class _TripEditScreenState extends State<TripEditScreen>
   late List<String> _availableDates;
 
   bool get isEditing => widget.trip != null;
+  bool _customSlug = false;
+  void _suggestSlug(String name) {
+    if (isEditing || _customSlug || name.trim().isEmpty) return;
+    _slugController.text = TripIdentity.suggest(
+      name, context.read<TripsProvider>().trips,
+    );
+  }
 
   @override
   void initState() {
@@ -545,6 +554,7 @@ class _TripEditScreenState extends State<TripEditScreen>
                                 TextFormField(
                                   key: const ValueKey('trip-name'),
                                   controller: _nameController,
+                                  onChanged: _suggestSlug,
                                   contextMenuBuilder: formattingContextMenu,
                                   decoration: const InputDecoration(
                                     labelText: 'Trip Name *',
@@ -577,6 +587,7 @@ class _TripEditScreenState extends State<TripEditScreen>
                                 TextFormField(
                                   key: const Key('trip-public-slug'),
                                   controller: _slugController,
+                                  onChanged: (text) => _customSlug = text.isNotEmpty,
                                   decoration: const InputDecoration(
                                     labelText: 'Public URL slug',
                                     helperText:
@@ -3382,6 +3393,12 @@ class _TripEditScreenState extends State<TripEditScreen>
       }
       provider.updateTrip(currentIndex, _tripData);
     } else {
+      final temporary = _tripData['id']?.toString();
+      final id = currentSlug == temporary
+          ? TripIdentity.suggest(_nameController.text, provider.trips)
+          : currentSlug;
+      _tripData['id'] = id;
+      _tripData['publicSlug'] = id;
       final error = provider.addTrip(_tripData);
       if (error != null) {
         if (mounted) {
