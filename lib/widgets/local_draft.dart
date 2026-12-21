@@ -9,7 +9,37 @@ Map<String, dynamic> copyDocument(Map value) =>
 
 /// Maps merge field by field; lists are intentionally atomic, so two different
 /// reorderings never silently overwrite each other.
-Map<String, dynamic> recoverDocument(Map base, Map local, Map remote) {
+Map<String, dynamic> recoverDocument(Map base, Map local, Map remote,
+    {Map<String, bool> choices = const {}}) {
+  if (remote['payment'] is Map && remote['payment']['accountRoutes'] is Map) {
+    final live = remote['payment']['accountRoutes'] as Map;
+    Map normalize(Map input) {
+      if (input['payment'] is! Map) return input;
+      final doc = copyDocument(input);
+      final Map routes = doc['payment']['accountRoutes'] ??= <String, dynamic>{};
+      const aliases = {
+        'wayanad-pool-party': 'kodachadri-hidlumane-falls-trek',
+        'wayanad': 'sakleshpur-coorg-doddhabetta-trek',
+        'theyyam': 'neelakurinji-nelji-hills-trek',
+        'yercaud': 'chikmagaluru-peaks-falls-coffee-trails',
+        'trip_1792519339566': 'srisailam-yaganti-belum-caves',
+        'trip_1793817467369': 'badami-rock-climbing',
+        'scuba-day-trip': 'new-year-cruise-party',
+      };
+      for (final key in routes.keys.toList().cast<String>()) {
+        final id = key.split('|').first;
+        if (!aliases.containsKey(id) || live.containsKey(key)) continue;
+        final target = aliases[id]! + key.substring(id.length);
+        if (routes.containsKey(target) && routes[target] != routes[key]) {
+          throw StateError('Two saved accounts for $target. Your draft is retained.');
+        }
+        routes[target] = routes.remove(key);
+      }
+      return doc;
+    }
+    base = normalize(base);
+    local = normalize(local);
+  }
   const absent = Object();
   Object? merge(Object? b, Object? l, Object? r, String field) {
     if (WorkspaceChanges.same(l, b)) return r;
@@ -27,6 +57,13 @@ Map<String, dynamic> recoverDocument(Map base, Map local, Map remote) {
       }
       return result;
     }
+    const prefix = 'content.payment.accountRoutes.';
+    if (field.startsWith(prefix)) {
+      final key = field.substring(prefix.length);
+      if (choices.containsKey(key)) return choices[key]! ? l : r;
+      throw PaymentConflict(key, identical(l, absent) ? 'Inherit' : '$l',
+          identical(r, absent) ? 'Inherit' : '$r');
+    }
     throw StateError(
       'Saved draft conflicts with the website at $field. Your local copy is retained.',
     );
@@ -35,6 +72,13 @@ Map<String, dynamic> recoverDocument(Map base, Map local, Map remote) {
   return Map<String, dynamic>.from(
     merge(base, local, remote, 'content') as Map,
   );
+}
+
+class PaymentConflict implements Exception {
+  final String key, draft, live;
+  PaymentConflict(this.key, this.draft, this.live);
+  @override
+  String toString() => 'Payment accounts differ for $key. Review your saved draft to choose an account.';
 }
 
 mixin LocalDraft<T extends StatefulWidget> on State<T> {
@@ -75,6 +119,43 @@ mixin LocalDraft<T extends StatefulWidget> on State<T> {
   }
 
   String? localDraftError;
+  bool get draftBlocked => _blockedDraft != null;
+  Future<void> _resolvePayments() async {
+    final data = DraftStore.read(localScope, localSlot)?['data'] as Map?;
+    if (data == null || _localBase == null) return;
+    final choices = <String, bool>{};
+    while (mounted) {
+      try {
+        final merged = recoverDocument(data['base'], data['draft'], _localBase!,
+            choices: choices);
+        setState(() {
+          _apply(merged);
+          _blockedDraft = null;
+          localDraftError = null;
+        });
+        await saveLocalDraft();
+        return;
+      } on PaymentConflict catch (e) {
+        final choice = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Choose payment account'),
+            content: Text('${e.key.replaceAll('-', ' ').replaceAll('|', ' · ')}\n\nChoose the account for this assignment. Other departure settings are kept. Review your draft before publishing.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Website · ${e.live}')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Draft · ${e.draft}')),
+            ],
+          ),
+        );
+        if (choice == null) return;
+        choices[e.key] = choice;
+      } catch (e) {
+        setState(() => localDraftError = e.toString());
+        return;
+      }
+    }
+  }
   DateTime? localSavedAt;
   final List<Map<String, dynamic>> _undoDocuments = [];
   bool get isLocalDraftSaved => DraftStore.available &&
@@ -434,7 +515,12 @@ mixin LocalDraft<T extends StatefulWidget> on State<T> {
                 icon: const Icon(Icons.history),
                 label: const Text('Saved versions'),
               ),
-              if (_blockedDraft != null)
+              if (draftBlocked && localSlot == 'payments' && localDraftError?.startsWith('Payment accounts differ') == true)
+                FilledButton(
+                  onPressed: draftBusy ? null : _resolvePayments,
+                  child: const Text('Review saved draft'),
+                )
+              else if (_blockedDraft != null)
                 TextButton(
                   onPressed: () => showDialog<void>(
                     context: context,

@@ -668,7 +668,7 @@ class _CommerceSettingsScreenState extends State<CommerceSettingsScreen>
                       const SizedBox(height: 16),
                       FilledButton.icon(
                         key: const Key('payment-publish'),
-                        onPressed: busy ? null : _save,
+                        onPressed: busy || draftBlocked ? null : _save,
                         icon: const Icon(Icons.publish),
                         label: Text(busy ? 'Publishing…' : 'Preview & Publish'),
                       ),

@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.102.0+124': [
+    'Recover payment drafts after trip ID changes and choose which account to keep.',
+  ],
   '1.101.0+123': [
     'New trips and copies get readable IDs based on the trip name.',
     'Data Health flags IDs that may no longer match their trip.',
