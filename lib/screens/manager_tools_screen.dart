@@ -311,6 +311,12 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
         maxColumns: 3,
         children: [
           _task(
+            Icons.receipt_long_outlined,
+            'Booking review',
+            'Find bookings and verify payments',
+            () => go(ManagerDestination.bookingReview),
+          ),
+          _task(
             Icons.how_to_reg_outlined,
             'Check-in',
             'Pickup lists and captain access',
@@ -322,6 +328,13 @@ class _ManagerToolsScreenState extends State<ManagerToolsScreen> {
             'See where travellers stop during booking',
             () => go(ManagerDestination.analytics),
           ),
+          if (_area == 'Travellers')
+            _task(
+              Icons.payments_outlined,
+              'Payments & coupons',
+              'Choose UPI accounts and edit discounts',
+              () => go(ManagerDestination.payments),
+            ),
         ],
       ),
       ],

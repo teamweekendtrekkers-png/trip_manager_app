@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.99.0+121': [
+    'Reorder pinned Home tools with arrows and browse shortcuts by task.',
+    'Open bookings, check-in, payments and Customer Journey from Travellers.',
+    'Find tools using phrases like hourly analytics, backup UPI or check-in Excel.',
+  ],
   '1.98.0+120': [
     'Customer Journey stays signed in on this device across app restarts.',
     'Use Sign out in Customer Journey to forget the saved session.',

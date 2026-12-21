@@ -4,6 +4,9 @@ import '../lib/widgets/manager_navigation.dart';
 
 void main() {
   test('task words locate tools without knowing menu names', () {
+    expect(findManagerTools('check-in excel'), contains(ManagerDestination.checkIn));
+    expect(findManagerTools('hourly analytics'), [ManagerDestination.analytics]);
+    expect(findManagerTools('backup UPI'), [ManagerDestination.payments]);
     expect(findManagerTools('animation'), [ManagerDestination.homepage]);
     expect(findManagerTools('coupon'), [ManagerDestination.payments]);
     expect(findManagerTools('refund'), [ManagerDestination.sharedContent]);

@@ -410,6 +410,7 @@ class _SideDestination extends StatelessWidget {
 List<ManagerDestination> findManagerTools(String query) {
   final terms = query
       .toLowerCase()
+      .replaceAll(RegExp(r'[-_/]+'), ' ')
       .trim()
       .split(RegExp(r'\s+'))
       .where((s) => s.isNotEmpty);
@@ -424,8 +425,8 @@ List<ManagerDestination> findManagerTools(String query) {
     ManagerDestination.batches: 'calendar upcoming dates preview',
     ManagerDestination.departureManagement:
         'availability sold out close reopen duplicate dates calendar',
-    ManagerDestination.checkIn: 'pickup captain passenger manifest weekly shared link check-in roster balance rooms whatsapp messages',
-    ManagerDestination.payments: 'upi qr discount coupon promo payment money',
+    ManagerDestination.checkIn: 'pickup captain passenger manifest weekly shared link check in checkin roster balance rooms whatsapp messages excel download gender',
+    ManagerDestination.payments: 'upi qr discount coupon promo payment money account backup primary advance',
     ManagerDestination.bookingReview:
         'customers travellers travelers booking confirm verify payment pending',
     ManagerDestination.sharedContent:
@@ -435,7 +436,7 @@ List<ManagerDestination> findManagerTools(String query) {
     ManagerDestination.health: 'errors missing issues check validation',
     ManagerDestination.settings:
         'connect github account token repository contact setup',
-    ManagerDestination.analytics: 'reports insights conversion visits drop off',
+    ManagerDestination.analytics: 'reports insights conversion visits drop off hourly analytics device traffic funnel',
   };
   return managerNavigationOrder.where((destination) {
     final text =
@@ -589,6 +590,8 @@ class _ToolFinderDialogState extends State<_ToolFinderDialog> {
                       ),
                     )
                   : ListView.builder(
+                      key: ValueKey(search.text.trim()),
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                       itemCount: results.length,
                       itemBuilder: (context, index) {
                         final destination = results[index];

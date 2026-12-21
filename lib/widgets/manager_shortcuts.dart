@@ -48,12 +48,40 @@ class _ShortcutsState extends State<ManagerShortcuts> {
                     value: show,
                     onChanged: (v) => update(() => show = v),
                   ),
-                  const Text(
-                    'Choose favourites in the order you want them on Home. Saved on this device.',
-                  ),
-                  for (final d in ManagerDestination.values.where(
-                    (d) => d != ManagerDestination.dashboard,
-                  ))
+                  Text('Pinned tools (${list.length})',
+                      style: Theme.of(ctx).textTheme.titleMedium),
+                  const Text('Use the arrows to reorder. Saved on this device.'),
+                  for (final d in list)
+                    Row(key: ValueKey(d), children: [
+                      Expanded(child: Text(d.label)),
+                      IconButton(
+                        tooltip: 'Move ${d.label} up',
+                        icon: const Icon(Icons.arrow_upward),
+                        onPressed: d == list.first ? null : () => update(() {
+                          final i = list.indexOf(d);
+                          list.insert(i - 1, list.removeAt(i));
+                        }),
+                      ),
+                      IconButton(
+                        tooltip: 'Move ${d.label} down',
+                        icon: const Icon(Icons.arrow_downward),
+                        onPressed: d == list.last ? null : () => update(() {
+                          final i = list.indexOf(d);
+                          list.insert(i + 1, list.removeAt(i));
+                        }),
+                      ),
+                      IconButton(
+                        tooltip: 'Unpin ${d.label}',
+                        icon: const Icon(Icons.close),
+                        onPressed: () => update(() => list.remove(d)),
+                      ),
+                    ]),
+                  for (final group in managerNavigationGroups.entries) ...[
+                    const Divider(),
+                    Text(group.key, style: Theme.of(ctx).textTheme.titleSmall),
+                    for (final d in group.value.where(
+                      (d) => d != ManagerDestination.dashboard,
+                    ))
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(d.label),
@@ -72,6 +100,7 @@ class _ShortcutsState extends State<ManagerShortcuts> {
                         }
                       }),
                     ),
+                  ],
                 ],
               ),
             ),
