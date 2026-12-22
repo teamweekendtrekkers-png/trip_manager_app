@@ -941,7 +941,7 @@ class _TripEditScreenState extends State<TripEditScreen>
                             ),
                             const SizedBox(height: 16),
 
-                            PageLayoutEditor(
+                            TripEditorPanel(section: TripEditorSection.photos, child: PageLayoutEditor(
                               trip: _tripData,
                               imageUrl: _getImageUrl,
                               onChange: (key, value) => setState(() {
@@ -951,7 +951,7 @@ class _TripEditScreenState extends State<TripEditScreen>
                                   _tripData[key] = value;
                                 }
                               }),
-                            ),
+                            )),
                             _buildSectionCard(
                               title: 'Trip video',
                               children: [
