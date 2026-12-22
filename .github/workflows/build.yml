@@ -8,6 +8,11 @@ on:
     branches: [main, master]
     paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:
+    inputs:
+      archive:
+        description: Preserve this main build as a draft release
+        type: boolean
+        default: false
 
 concurrency:
   group: manager-${{ github.workflow }}-${{ github.ref }}
@@ -55,7 +60,7 @@ jobs:
           name: manager-review-previews
           path: build/reviews/*.png
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 14
 
       - name: Upload failed screenshot comparisons
         if: failure()
@@ -101,7 +106,7 @@ jobs:
           name: trip-manager-android-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 14
       - name: Build Android App Bundle
         run: flutter build appbundle --release
       - name: Upload Android App Bundle
@@ -110,7 +115,7 @@ jobs:
           name: trip-manager-android-aab
           path: build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 14
   build-windows:
     needs: test
     # Flutter 3.38 and its notification plugin target the stable VS 2022
@@ -149,6 +154,43 @@ jobs:
           name: trip-manager-windows-x64
           path: build/trip-manager-windows-x64.zip
           if-no-files-found: error
-          retention-days: 90
-# Windows is the supported desktop target for this application.
+          retention-days: 14
+  archive:
+    # Archive selected builds separately, without publishing binaries publicly.
+    needs: [build-android, build-windows]
+    if: github.ref == 'refs/heads/main' && (inputs.archive == true || startsWith(github.event.before, '2957a44'))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Preserve milestone downloads as draft releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PREVIOUS: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          archive() {
+            local run="$1" sha version tag folder
+            sha="$(gh api "repos/$GH_REPO/actions/runs/$run" --jq '.head_sha')"
+            version="$(gh api "repos/$GH_REPO/contents/pubspec.yaml?ref=$sha" --jq '.content' | base64 -d | awk '/^version: /{print $2}' | tr -d '\r')"
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]]
+            tag="manager-${version/+/-}"
+            folder="$(mktemp -d)"
+            gh run download "$run" --pattern 'trip-manager-*' --dir "$folder"
+            local assets=("$folder/trip-manager-android-apk/app-release.apk" "$folder/trip-manager-android-aab/app-release.aab" "$folder/trip-manager-windows-x64/trip-manager-windows-x64.zip")
+            for asset in "${assets[@]}"; do test -s "$asset"; done
+            if gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -Fxq "$tag"; then
+              echo "Keeping existing release $tag"
+              return
+            fi
+            gh release create "$tag" --target "$sha" --draft --title "Trip Manager $version" --notes "Archived from https://github.com/$GH_REPO/actions/runs/$run" "${assets[@]}"
+          }
+          if [[ "$PREVIOUS" == 2957a44* ]]; then
+            archive 51023304411
+            archive 51019535770
+          else
+            archive "$GITHUB_RUN_ID"
+          fi
 
