@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.104.0+126': [
+    'Arrange YouTube videos with photos and select gallery thumbnails.',
+    'Set remaining seats by departure and review your trip on three screen sizes.',
+    'Compare layout and video engagement in Customer Journey.',
+  ],
   '1.103.0+125': [
     'Choose Classic or Cinematic in Photos, preview the gallery and arrange sections.',
     'Set the website default in Trip gallery settings.',

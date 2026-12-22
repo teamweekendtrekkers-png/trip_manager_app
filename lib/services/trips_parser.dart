@@ -19,7 +19,7 @@ class TripsParser {
     'previousSlugs',
     'departureTime',
     'videoUrl',
-      'pageLayout', 'pageSections', 'galleryPlayback',
+      'pageLayout', 'pageSections', 'galleryPlayback', 'moreVideos', 'videoPositions', 'videoPosters', 'seatCounts',
     'title',
     'location',
     'badge',
@@ -289,7 +289,7 @@ class TripsParser {
       'batchColor',
       'departureTime',
       'videoUrl',
-      'pageLayout', 'pageSections', 'galleryPlayback',
+      'pageLayout', 'pageSections', 'galleryPlayback', 'moreVideos', 'videoPositions', 'videoPosters', 'seatCounts',
       'title',
       'location',
       'badge',
@@ -453,7 +453,7 @@ class TripsParser {
       'previousSlugs',
       'departureTime',
       'videoUrl',
-      'pageLayout', 'pageSections', 'galleryPlayback',
+      'pageLayout', 'pageSections', 'galleryPlayback', 'moreVideos', 'videoPositions', 'videoPosters', 'seatCounts',
       'title',
       'location',
       'badge',
@@ -666,7 +666,7 @@ class TripsParser {
 
       writeStringField('publicSlug', const ['publicSlug']);
       writeStringField('departureTime', const ['departureTime']);
-      for (final field in ['pageLayout', 'pageSections', 'galleryPlayback']) {
+      for (final field in ['pageLayout', 'pageSections', 'galleryPlayback', 'moreVideos', 'videoPositions', 'videoPosters', 'seatCounts']) {
         writeStringField(field, [field]);
       }
       writeStringField('videoUrl', const ['videoUrl']);
@@ -837,7 +837,7 @@ class TripsParser {
       'batchColor',
       'departureTime',
       'videoUrl',
-      'pageLayout', 'pageSections', 'galleryPlayback',
+      'pageLayout', 'pageSections', 'galleryPlayback', 'moreVideos', 'videoPositions', 'videoPosters', 'seatCounts',
       'title',
       'name',
       'location',

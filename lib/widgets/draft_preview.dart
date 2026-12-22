@@ -25,6 +25,7 @@ class DraftPreview extends StatefulWidget {
 
 class _DraftPreviewState extends State<DraftPreview> {
   bool mobile = true;
+  bool tablet = false;
   String _photo(String image) => image.startsWith('https://')
       ? image
       : 'https://raw.githubusercontent.com/${widget.settings.repositoryOwner}/${widget.settings.repositoryName}/${widget.settings.branch}/$image';
@@ -64,10 +65,22 @@ class _DraftPreviewState extends State<DraftPreview> {
   Widget _trip(Map<String, dynamic> trip) {
     final dates = TripDateUtils.getUpcomingDateRanges(trip);
     final config = trip['contentSections'] as Map? ?? {};
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    final children = <Widget>[
         text(trip['title']?.toString() ?? '', heading: true),
+        if(trip['pageLayout']=='cinematic')...[
+          Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Expanded(flex:2,child:Stack(alignment:Alignment.center,children:[
+              image((trip['galleryImages'] as List?)?.whereType<String>().firstOrNull??trip['image']?.toString(),16/9),
+              if((trip['videoUrl']??'').toString().isNotEmpty)const CircleAvatar(child:Icon(Icons.play_arrow)),
+            ])),
+            if(!mobile && (trip['galleryImages'] as List? ?? []).length>=3)
+              Expanded(child:Column(children:[for(final p in (trip['galleryImages'] as List).skip(1).take(2))image(p.toString(),16/9)])),
+          ]),
+        ] else image((trip['galleryImages'] as List?)?.whereType<String>().firstOrNull??trip['image']?.toString(),4/3),
+        if ((trip['galleryImages'] as List? ?? []).isNotEmpty)
+          SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+            for(final p in trip['galleryImages']) SizedBox(width:76,child:image(p.toString(),1.5)),
+          ])),
         if (TripPrice.hasDiscount(trip)) ...[
           text('${trip['duration'] ?? ''} · ${trip['difficulty'] ?? ''}'),
           TripPrice(trip: trip),
@@ -80,13 +93,11 @@ class _DraftPreviewState extends State<DraftPreview> {
               ? 'New dates coming soon'
               : 'Next departure: ${dates.first.originalLabel}',
         ),
-        image(
-          (trip['galleryImages'] as List?)?.whereType<String>().firstOrNull ?? trip['image']?.toString(),
-          4 / 3,
-          focus: trip['imageFocalPoint']?.toString() ?? 'center',
-        ),
-        text('About this trip', heading: true),
-        text(trip['about']?.toString() ?? ''),
+
+        Column(key:const ValueKey('about'),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          text('About this trip', heading: true),
+          text(trip['about']?.toString() ?? ''),
+        ]),
         for (final key in [
           'glance',
           'highlights',
@@ -97,6 +108,7 @@ class _DraftPreviewState extends State<DraftPreview> {
         ])
           if ((config[key] as Map?)?['mode'] != 'hidden')
             ExpansionTile(
+              key:ValueKey(key.startsWith('custom_')?'custom:$key':key),
               title: Text(
                 (config[key] as Map?)?['heading']?.toString() ??
                     {
@@ -141,6 +153,7 @@ class _DraftPreviewState extends State<DraftPreview> {
           'availableDates',
         ])
           ExpansionTile(
+            key:ValueKey(key),
             title: Text(
               {
                 'itinerary': 'Itinerary',
@@ -163,11 +176,30 @@ class _DraftPreviewState extends State<DraftPreview> {
                 ),
             ],
           ),
-        for (final photo in trip['galleryImages'] as List? ?? [])
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: image(photo.toString(), 4 / 3),
-          ),
+    ];
+    if(trip['pageLayout']=='cinematic') {
+      final list=trip['pageSections']?.toString().split(',')??[];
+      final order=[...list,'about','highlights','itinerary','includes','pickup','carry','suitable','policy','guidelines','faq','custom','reviews','related'];
+      final grouped=<String,List<Widget>>{};
+      for(final w in children.toList()){
+        if(w.key is! ValueKey<String>)continue;
+        final name=(w.key as ValueKey<String>).value.split(':').first;
+        final section=const {'excludes':'includes','cancellation':'policy','faqs':'faq','boardingLocations':'pickup','thingsToCarry':'carry','perfectFor':'suitable'}[name]??name;
+        if(!order.contains(section))continue;
+        children.remove(w);
+        (grouped[section]??=[]).add(w);
+      }
+      for(final id in order.toSet()){
+        if(order.contains('!$id'))continue;
+        children.addAll(grouped[id]??[]);
+        if(id=='reviews')children.add(text('Traveller reviews · Live website feed'));
+        if(id=='related')children.add(text('Related trips · Based on upcoming departures'));
+      }
+    }
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        ...children,
+        text('Book this trip', heading: true),
+        for(final range in dates) text(range.originalLabel),
         text(
           'Continue to checkout to pay by QR code or UPI ID. Our team verifies payment and availability.',
         ),
@@ -304,10 +336,12 @@ class _DraftPreviewState extends State<DraftPreview> {
             selected: mobile,
             onSelected: (_) => setState(() => mobile = true),
           ),
+          if(widget.trip!=null) ChoiceChip(label:const Text('Tablet'),selected:tablet&&!mobile,
+            onSelected:(_)=>setState((){mobile=false;tablet=true;})),
           ChoiceChip(
             label: const Text('Desktop'),
-            selected: !mobile,
-            onSelected: (_) => setState(() => mobile = false),
+            selected: !mobile&&!tablet,
+            onSelected: (_) => setState(() {mobile=false;tablet=false;}),
           ),
         ],
       ),
@@ -322,7 +356,7 @@ class _DraftPreviewState extends State<DraftPreview> {
         child: SingleChildScrollView(
           child: Center(
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: mobile ? 390 : 1000),
+              constraints: BoxConstraints(maxWidth: mobile ? 390 : tablet ? 768 : 1000),
               child: ColoredBox(
                 color: const Color(0xfffff9f2),
                 child: Padding(

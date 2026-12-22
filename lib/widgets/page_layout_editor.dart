@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/trips_parser.dart';
 
 class PageLayoutEditor extends StatefulWidget {
   final Map trip;
@@ -18,7 +19,26 @@ class _PageLayoutEditorState extends State<PageLayoutEditor> {
     'reviews':'Traveller reviews', 'related':'Similar trips',
   };
   String device = 'Phone';
-  bool cinema = true;
+  bool cinema = false;
+
+  Future<void> addFilm(List<String> extra) async {
+    String link='';
+    final form=GlobalKey<FormState>();
+    final result=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Add a YouTube video'),
+      content:Form(key:form,child:TextFormField(autofocus:true,keyboardType:TextInputType.url,
+        decoration:const InputDecoration(labelText:'Video or Short URL'),
+        onChanged:(value)=>link=value.trim(),
+        validator:(_)=>TripsParser.isTripVideoUrl(link)&&!link.contains('instagram.com')&&
+          !extra.contains(link)&&link!=widget.trip['videoUrl']?null:'Use a different YouTube link.',
+      )),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
+        FilledButton(onPressed:(){if(form.currentState!.validate())Navigator.pop(ctx,link);},child:const Text('Add video')),
+      ],
+    ));
+    if(result!=null&&mounted)widget.onChange('moreVideos',[...extra,result].join(' '));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +56,14 @@ class _PageLayoutEditorState extends State<PageLayoutEditor> {
       return photos.isEmpty ? placeholder : Image.network(widget.imageUrl(photos[i % photos.length]),
         fit: BoxFit.cover, errorBuilder: (_, err, stack) => placeholder);
     }
+    final extra=(t['moreVideos']??'').toString().split(' ').where((s)=>s.isNotEmpty).toList();
+    final mainUrl=(t['videoUrl']??'').toString().trim();
+    final primary=TripsParser.isTripVideoUrl(mainUrl)&&!mainUrl.contains('instagram.com');
+    final films=[if(primary)mainUrl,...extra];
+    final positions=(t['videoPositions']??'').toString().split(',');
+    final posters=(t['videoPosters']??'').toString().split(',');
+    while(positions.length<films.length){positions.add(positions.length.toString());}
+    while(posters.length<films.length){posters.add('');}
     final wide = device != 'Phone';
     final showCinema = layout == 'inherit' ? cinema : layout == 'cinematic';
     void save() => widget.onChange('pageSections', order.join(','));
@@ -71,11 +99,44 @@ class _PageLayoutEditorState extends State<PageLayoutEditor> {
               ]))))),
           const Text('Layout preview using gallery photos. Video plays on the website.'),
         ]),
-        if (layout != 'classic') ...[
+        ExpansionTile(tilePadding:EdgeInsets.zero,title:const Text('Gallery videos and thumbnails'),
+          subtitle:Text('${films.length} videos · ${photos.length} photos'),children:[
+            const Text('Use Trip video for the main link. Videos play to the end. Arrange photos in Gallery Photos.'),
+            for(int i=0;i<films.length;i++) ...[
+              ListTile(contentPadding:EdgeInsets.zero,title:Text(primary&&i==0?'Main video':'Video ${i+1}'),
+                subtitle:Text(films[i],maxLines:1,overflow:TextOverflow.ellipsis),
+                trailing:primary&&i==0?null:IconButton(tooltip:'Remove video',icon:const Icon(Icons.remove_circle_outline),onPressed:(){
+                  extra.removeAt(i-(primary?1:0));
+                  positions.removeAt(i);posters.removeAt(i);
+                  widget.onChange('moreVideos',extra.isEmpty?null:extra.join(' '));
+                  widget.onChange('videoPositions',positions.isEmpty?null:positions.join(','));
+                  widget.onChange('videoPosters',posters.isEmpty?null:posters.join(','));
+                })),
+              DropdownButtonFormField<int>(
+                key:ValueKey('position-${films[i]}-${positions[i]}-${photos.length}'),
+                decoration:const InputDecoration(labelText:'Gallery position'),
+                initialValue:(int.tryParse(positions[i])??i).clamp(0,photos.length+films.length-1).toInt(),
+                items:[for(int j=0;j<photos.length+films.length;j++)DropdownMenuItem(value:j,child:Text('Position ${j+1}'))],
+                onChanged:(v){if(v!=null){positions[i]=v.toString();widget.onChange('videoPositions',positions.join(','));}},
+              ),
+              DropdownButtonFormField<String>(
+                key:ValueKey('poster-${films[i]}-${posters[i]}-${photos.length}'),
+                decoration:const InputDecoration(labelText:'Video thumbnail'),
+                isExpanded:true,initialValue:photos.contains(posters[i])?posters[i]:'',
+                items:[const DropdownMenuItem(value:'',child:Text('YouTube thumbnail')),
+                  for(final path in photos.toSet()) DropdownMenuItem(value:path,child:Row(children:[
+                    SizedBox(width:48,height:32,child:photo(photos.indexOf(path))),const SizedBox(width:8),Text('Photo ${photos.indexOf(path)+1}')
+                  ]))],
+                onChanged:(v){posters[i]=v??'';widget.onChange('videoPosters',posters.join(','));},
+              ),
+            ],
+            TextButton.icon(onPressed:()=>addFilm(extra),icon:const Icon(Icons.add),label:const Text('Add YouTube video')),
+          ]),
           SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Muted YouTube preview'),
-            subtitle:const Text('Cinematic only. Visitors can always choose photos.'),
+            subtitle:const Text('Play videos automatically in gallery order. Visitors can always choose photos.'),
             value:t['galleryPlayback']=='muted',
             onChanged:(v)=>widget.onChange('galleryPlayback',v?'muted':null)),
+        if (layout != 'classic') ...[
           ExpansionTile(title:const Text('Arrange Cinematic sections'),tilePadding:EdgeInsets.zero,children:[
             for(int i=0;i<order.length;i++)
               Column(children:[

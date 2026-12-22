@@ -548,10 +548,32 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
   Widget tripPageActions() {
     final actions = report?['booking_intent'] as Map? ?? const {};
+    final conversions=report?['layout_conversion'] as Map? ?? const {};
     return section('Trip page actions', [
+      if(conversions.isNotEmpty) ...[
+        const Text('Same session and trip · booking requests or payment submissions after viewing'),
+        for(final (key,label) in const [('layout_classic','Classic'),('layout_cinematic','Cinematic'),('film_play','After video started')])
+          if(conversions[key] is Map)
+            Builder(builder:(_){
+              final seen=number(conversions[key]['views']);
+              final booked=number(conversions[key]['submitted']);
+              return ListTile(contentPadding: EdgeInsets.zero,title:Text(label),
+                subtitle:Text('$seen journeys · ${number(conversions[key]['checkout'])} checkouts · $booked submissions'),
+                trailing:Text(seen==0?'—':'${(100*booked/seen).toStringAsFixed(1)}%'));
+            }),
+      ],
       const Text('Tracked sessions per action for the selected trip, period and device.'),
       const SizedBox(height: 8),
       for (final (key, label) in const [
+        ('layout_classic','Classic views'),
+        ('layout_cinematic','Cinematic views'),
+        ('film_play','Video started (includes autoplay)'),
+        ('film_pause','Video paused'),
+        ('film_25','Reached 25%'),
+        ('film_50','Reached 50%'),
+        ('film_75','Reached 75%'),
+        ('film_complete','Video finished'),
+        ('film_fullscreen','Opened fullscreen'),
         ('brochure_opened', 'Opened brochure'),
         ('brochure_download_clicked', 'Clicked Download PDF'),
         ('brochure_share_clicked', 'Tapped Share PDF'),

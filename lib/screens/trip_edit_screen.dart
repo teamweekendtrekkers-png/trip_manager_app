@@ -13,6 +13,7 @@ import '../widgets/local_draft.dart';
 import '../services/draft_store.dart';
 import '../widgets/draft_preview.dart';
 import '../widgets/page_layout_editor.dart';
+import 'dart:convert';
 import 'manager_tools_screen.dart';
 import '../widgets/manager_navigation.dart';
 import 'dart:io';
@@ -879,7 +880,11 @@ class _TripEditScreenState extends State<TripEditScreen>
 
                             _buildSectionCard(
                               title: 'Departure Dates',
-                              children: [_buildAvailableDatesEditor()],
+                              children: [
+                                if (_editingSection == TripEditorSection.dates)
+                                  const Text('Tap a departure row to set remaining seats. Leave blank to hide the count.'),
+                                _buildAvailableDatesEditor(),
+                              ],
                             ),
                             const SizedBox(height: 16),
                             // Image Card
@@ -942,7 +947,7 @@ class _TripEditScreenState extends State<TripEditScreen>
                             const SizedBox(height: 16),
 
                             if (_editingSection == TripEditorSection.photos) TripEditorPanel(section: TripEditorSection.photos, child: PageLayoutEditor(
-                              trip: _tripData,
+                              trip: {..._tripData, 'videoUrl': _videoController.text},
                               imageUrl: _getImageUrl,
                               onChange: (key, value) => setState(() {
                                 if (value == null) {
@@ -2875,6 +2880,39 @@ class _TripEditScreenState extends State<TripEditScreen>
     );
   }
 
+  Map<String,dynamic> get _seats => Map<String,dynamic>.from(jsonDecode(_tripData['seatCounts'] ?? '{}'));
+  void _storeSeats(Map<String,dynamic> counts) {
+    if(counts.isEmpty) {
+      _tripData.remove('seatCounts');
+    } else {
+      _tripData['seatCounts']=jsonEncode(counts);
+    }
+  }
+
+  Future<void> _editSeats(String key,String label) async {
+    String input=_seats[key]?.toString()??'';
+    final form=GlobalKey<FormState>();
+    final save=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text('Seats left · $label'),
+      content:SingleChildScrollView(child:Form(key:form,child:TextFormField(
+        initialValue:input,autofocus:true,keyboardType:TextInputType.number,
+        decoration:const InputDecoration(labelText:'Remaining seats',
+          helperText:'Leave blank to hide the count. Zero blocks new bookings. Update after bookings and cancellations. Separate closure settings still apply.',helperMaxLines:7),
+        onChanged:(v)=>input=v.trim(),
+        validator:(_)=>input.isEmpty||RegExp(r'^[0-9]{1,4}$').hasMatch(input)?null:'Enter 0 to 9999 or leave blank.',
+      ))),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
+        FilledButton(onPressed:(){if(form.currentState!.validate())Navigator.pop(ctx,true);},child:const Text('Apply to draft')),
+      ],
+    ));
+    if(save==true&&mounted)setState((){
+      final counts=_seats;
+      if(input.isEmpty){counts.remove(key);}else{counts[key]=int.parse(input);}
+      _storeSeats(counts);
+    });
+  }
+
   Widget _buildAvailableDatesEditor() {
     final theme = Theme.of(context);
     final rangeKeyCounts = <String, int>{};
@@ -2965,6 +3003,8 @@ class _TripEditScreenState extends State<TripEditScreen>
                 : Colors.green;
 
             final special = _departurePricing[range?.key] as Map?;
+            final seats = _seats[range?.key];
+            final info = seats == null ? status : '$status · $seats seats left';
             return Card(
               key: ValueKey('date-range-$index'),
               margin: const EdgeInsets.only(bottom: 8),
@@ -2974,10 +3014,11 @@ class _TripEditScreenState extends State<TripEditScreen>
                   color: statusColor,
                 ),
                 title: Text(label),
+                onTap: range == null || duplicate || expired ? null : () => _editSeats(range.key,label),
                 subtitle: Text(
                   special == null
-                      ? status
-                      : '$status · ₹${special['price']} per traveller',
+                      ? info
+                      : '$info · ₹${special['price']} per traveller',
                   style: TextStyle(color: statusColor),
                 ),
                 trailing: Wrap(
@@ -3001,6 +3042,7 @@ class _TripEditScreenState extends State<TripEditScreen>
                       onPressed: () {
                         setState(() {
                           _availableDates.removeAt(index);
+                          if(range!=null && !duplicate) _storeSeats(_seats..remove(range.key));
                           final prices = _departurePricing;
                           if (!duplicate && prices.remove(range?.key) != null) {
                             _saveDeparturePrices(prices);
@@ -3170,6 +3212,9 @@ class _TripEditScreenState extends State<TripEditScreen>
           }
         }
         final prices = _departurePricing;
+        final counts = _seats;
+        final left = counts.remove(oldKey);
+        if(left!=null) {counts[range.key]=left;_storeSeats(counts);}
         final special = prices.remove(oldKey);
         if (special != null) {
           prices[range.key] = special;
