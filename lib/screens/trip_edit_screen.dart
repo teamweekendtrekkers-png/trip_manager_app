@@ -941,7 +941,7 @@ class _TripEditScreenState extends State<TripEditScreen>
                             ),
                             const SizedBox(height: 16),
 
-                            TripEditorPanel(section: TripEditorSection.photos, child: PageLayoutEditor(
+                            if (_editingSection == TripEditorSection.photos) TripEditorPanel(section: TripEditorSection.photos, child: PageLayoutEditor(
                               trip: _tripData,
                               imageUrl: _getImageUrl,
                               onChange: (key, value) => setState(() {
