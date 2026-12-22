@@ -310,7 +310,7 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
       'Hero' => ['hero'],
       'Story highlights' => ['storyHighlights'],
       'Appearance' => ['presentation'],
-      'Trip gallery' => ['tripGallery'],
+      'Trip gallery' => ['tripGallery', if (_draft!.containsKey('tripPageLayout')) 'tripPageLayout'],
       'Pages' => ['pages'],
       'Upcoming Batches' => ['upcomingBatches'],
       'Calendar' => ['calendarHolidays'],
@@ -1695,6 +1695,16 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                       ),
                       const Text(
                         'Automatic photo sliding on every trip page. Saved gallery order is used.',
+                      ),
+                      DropdownButtonFormField<String>(
+                        initialValue: _draft!['tripPageLayout'] ?? 'classic',
+                        decoration: const InputDecoration(labelText: 'Default trip page layout',
+                          helperText: 'Applies to trips set to Website default in Photos.', helperMaxLines: 2),
+                        items: const [
+                          DropdownMenuItem(value: 'classic', child: Text('Classic')),
+                          DropdownMenuItem(value: 'cinematic', child: Text('Cinematic')),
+                        ],
+                        onChanged: (v) => setState(() => _draft!['tripPageLayout'] = v),
                       ),
                       SwitchListTile(
                         key: const Key('gallery-auto-slide'),

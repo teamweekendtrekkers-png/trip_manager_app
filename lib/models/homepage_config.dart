@@ -145,9 +145,14 @@ class HomepageConfig {
       throw const FormatException('Unsupported homepage trip sort.');
     }
     final rawHero = decoded['hero'];
+    if (decoded.containsKey('tripPageLayout') &&
+        !const ['classic', 'cinematic'].contains(decoded['tripPageLayout'])) {
+      throw const FormatException('Choose Classic or Cinematic.');
+    }
     final data = fill(
       {
         ...defaults,
+        if (decoded.containsKey('tripPageLayout')) 'tripPageLayout': 'classic',
         if (decoded.containsKey('exploreDefaultSort')) 'exploreDefaultSort': 'next',
         if (rawHero is Map)
           'hero': {

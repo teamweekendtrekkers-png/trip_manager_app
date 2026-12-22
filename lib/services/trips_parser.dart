@@ -19,6 +19,7 @@ class TripsParser {
     'previousSlugs',
     'departureTime',
     'videoUrl',
+      'pageLayout', 'pageSections', 'galleryPlayback',
     'title',
     'location',
     'badge',
@@ -288,6 +289,7 @@ class TripsParser {
       'batchColor',
       'departureTime',
       'videoUrl',
+      'pageLayout', 'pageSections', 'galleryPlayback',
       'title',
       'location',
       'badge',
@@ -451,6 +453,7 @@ class TripsParser {
       'previousSlugs',
       'departureTime',
       'videoUrl',
+      'pageLayout', 'pageSections', 'galleryPlayback',
       'title',
       'location',
       'badge',
@@ -663,6 +666,9 @@ class TripsParser {
 
       writeStringField('publicSlug', const ['publicSlug']);
       writeStringField('departureTime', const ['departureTime']);
+      for (final field in ['pageLayout', 'pageSections', 'galleryPlayback']) {
+        writeStringField(field, [field]);
+      }
       writeStringField('videoUrl', const ['videoUrl']);
       writeStringListField('previousSlugs', const ['previousSlugs']);
       writeStringField('title', const ['title', 'name']);
@@ -831,6 +837,7 @@ class TripsParser {
       'batchColor',
       'departureTime',
       'videoUrl',
+      'pageLayout', 'pageSections', 'galleryPlayback',
       'title',
       'name',
       'location',

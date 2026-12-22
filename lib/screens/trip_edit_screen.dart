@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../widgets/local_draft.dart';
 import '../services/draft_store.dart';
 import '../widgets/draft_preview.dart';
+import '../widgets/page_layout_editor.dart';
 import 'manager_tools_screen.dart';
 import '../widgets/manager_navigation.dart';
 import 'dart:io';
@@ -940,6 +941,17 @@ class _TripEditScreenState extends State<TripEditScreen>
                             ),
                             const SizedBox(height: 16),
 
+                            PageLayoutEditor(
+                              trip: _tripData,
+                              imageUrl: _getImageUrl,
+                              onChange: (key, value) => setState(() {
+                                if (value == null) {
+                                  _tripData.remove(key);
+                                } else {
+                                  _tripData[key] = value;
+                                }
+                              }),
+                            ),
                             _buildSectionCard(
                               title: 'Trip video',
                               children: [

@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.103.0+125': [
+    'Choose Classic or Cinematic in Photos, preview the gallery and arrange sections.',
+    'Set the website default in Trip gallery settings.',
+  ],
   '1.102.0+124': [
     'Recover payment drafts after trip ID changes and choose which account to keep.',
   ],
