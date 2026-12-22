@@ -549,7 +549,15 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   Widget tripPageActions() {
     final actions = report?['booking_intent'] as Map? ?? const {};
     final conversions=report?['layout_conversion'] as Map? ?? const {};
+    final home=report?['home_conversion'] as Map? ?? const {};
     return section('Trip page actions', [
+      if(home.isNotEmpty) ...[
+        const Text('Homepage · sessions reaching checkout and submission after a visit'),
+        for(final key in ['home_classic','home_explorer'])
+          if(home[key] is Map) ListTile(contentPadding:EdgeInsets.zero,
+           title:Text(key=='home_classic'?'Classic homepage':'Explorer homepage'),
+           subtitle:Text("${number(home[key]['views'])} visits · ${number(home[key]['checkout'])} checkouts · ${number(home[key]['submitted'])} submissions")),
+      ],
       if(conversions.isNotEmpty) ...[
         const Text('Same session and trip · booking requests or payment submissions after viewing'),
         for(final (key,label) in const [('layout_classic','Classic'),('layout_cinematic','Cinematic'),('film_play','After video started')])
@@ -567,6 +575,20 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       for (final (key, label) in const [
         ('layout_classic','Classic views'),
         ('layout_cinematic','Cinematic views'),
+        ('home_banner','Banner interaction'),
+        ('home_stories','Story clicks'),
+        ('home_trips','Upcoming trip clicks'),
+        ('home_two','2-day trip clicks'),
+        ('home_three','3-day trip clicks'),
+        ('home_long','Long weekend clicks'),
+        ('home_special','Promotion clicks'),
+        ('home_categories','Category clicks'),
+        ('home_videos','Video link clicks'),
+        ('home_batches','Departure clicks'),
+        ('home_search','Search interactions'),
+        ('home_half','Scrolled halfway'),
+        ('home_end','Reached 90%'),
+        ('home_card','All trip card clicks'),
         ('film_play','Video started (includes autoplay)'),
         ('film_pause','Video paused'),
         ('film_25','Reached 25%'),

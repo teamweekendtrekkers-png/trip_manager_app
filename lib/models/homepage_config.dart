@@ -1,4 +1,5 @@
 import 'website_page_defaults.dart';
+import 'home_designer.dart';
 import 'dart:convert';
 import '../services/trip_date_utils.dart';
 import 'homepage_section_defaults.dart';
@@ -152,6 +153,8 @@ class HomepageConfig {
     final data = fill(
       {
         ...defaults,
+        if(decoded.containsKey('homeLayout')) 'homeLayout':'classic',
+        if(decoded.containsKey('explorer')) 'explorer':explorerDefaults(),
         if (decoded.containsKey('tripPageLayout')) 'tripPageLayout': 'classic',
         if (decoded.containsKey('exploreDefaultSort')) 'exploreDefaultSort': 'next',
         if (rawHero is Map)
@@ -172,6 +175,7 @@ class HomepageConfig {
       decoded,
       'homepage',
     );
+    validateDesigner(data);
     final rawSections = decoded['sections'];
     if (rawSections is Map &&
         rawSections['whyUs'] is Map &&

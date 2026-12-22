@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.105.0+127': [
+    'Choose Classic or Explorer in Homepage designer and preview before publishing.',
+    'Arrange collections, schedule promotions and customize banner motion.',
+    'Compare homepage engagement and submissions in Customer Journey.',
+  ],
   '1.104.0+126': [
     'Arrange YouTube videos with photos and select gallery thumbnails.',
     'Set remaining seats by departure and review your trip on three screen sizes.',

@@ -28,6 +28,7 @@ import '../services/photo_advice.dart';
 import '../services/trip_date_utils.dart';
 import 'deployment_status_screen.dart';
 import '../widgets/homepage_sections_editor.dart';
+import '../widgets/home_designer.dart';
 import '../widgets/story_highlights_editor.dart';
 import '../widgets/discovery_settings_editor.dart';
 
@@ -106,6 +107,7 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
 
   Future<void> _searchFields() async {
     final choices = {
+      'Homepage designer and Explorer layout': 'Homepage designer',
       'Trip display order and sorting': 'Trip order',
       'Calendar holidays and special dates': 'Calendar',
       'Instagram story highlights and covers': 'Story highlights',
@@ -307,6 +309,7 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
     if (_group == 'All') return copyDocument(_draft!);
     final result = copyDocument(jsonDecode(_saved!) as Map);
     final keys = switch (_group) {
+      'Homepage designer' => [for(final key in ['homeLayout','explorer']) if(_draft!.containsKey(key)) key],
       'Hero' => ['hero'],
       'Story highlights' => ['storyHighlights'],
       'Appearance' => ['presentation'],
@@ -1136,6 +1139,7 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                     ManagerSectionPicker(
                       sections: const [
                         'All',
+                        'Homepage designer',
                         'Hero',
                         'Appearance',
                         'Upcoming Batches',
@@ -1222,6 +1226,8 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                         ),
                       ),
                     const SizedBox(height: 20),
+                    if (_group == 'Homepage designer')
+                      HomeDesigner(data:_draft!, trips:_trips, update:(value)=>setState(()=>_draft!.addAll(value))),
                     if (_group == 'Story highlights')
                       StoryHighlightsEditor(
                         uploadPhoto: _uploadStoryPhoto,
