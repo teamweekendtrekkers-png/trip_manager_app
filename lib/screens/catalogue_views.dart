@@ -238,7 +238,7 @@ Widget _catalogueBody({
       final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
       final height = switch (view) {
         CatalogueView.large => 338.0,
-        CatalogueView.medium => 268.0,
+        CatalogueView.medium => size.maxHeight.clamp(188.0, 268.0).toDouble(),
         _ => 178.0,
       };
       return GridView.builder(

@@ -196,6 +196,8 @@ void registerAdminFlowTests() {
       await tester.enterText(find.byType(TextField).first, 'Beta');
       await tester.pump();
       expect(find.text('Alpha Trek'), findsNothing);
+      await tester.ensureVisible(find.text('Beta Trek'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Beta Trek'));
       await tester.pumpAndSettle();
       expect(find.text('Edit Trip'), findsOneWidget);
@@ -315,6 +317,10 @@ void registerAdminFlowTests() {
       // active, non-featured tier.
       await tester.enterText(find.byType(TextField).first, '');
       await tester.pump();
+      await tester.tap(find.byTooltip('Change trip view'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('List').last);
+      await tester.pumpAndSettle();
       final reorderable = tester.widget<ReorderableListView>(
         find.byType(ReorderableListView),
       );
