@@ -29,6 +29,34 @@ class HomepageConfig {
 
   static const defaults = <String, dynamic>{
     'version': 1,
+    'festival': {
+      'enabled': false,
+      'id': 'new-year-2027',
+      'title': 'New year. New shores.',
+      'festival': 'NEW YEAR 2027',
+      'description':
+          'Welcome 2027 with beach nights, new friends and a sunset cruise in Gokarna.',
+      'offer': 'Explore our New Year departures',
+      'image':
+          'images/trips/scuba-day-trip_r2-b6a6e5f77f9e64b87468ef29a42c0492d471175c5b4dd701e537b7b422f17b8e.jpg',
+      'imageAlt': 'Gokarna New Year trip from our photo library',
+      'startsAt': '2026-10-23T00:00:00+05:30',
+      'endsAt': '2026-12-30T22:00:00+05:30',
+      'countdownAt': '2027-01-01T00:00:00+05:30',
+      'countdownLabel': 'New Year begins in',
+      'showCountdown': true,
+      'animation': 'sparkles',
+      'buttonLabel': 'Explore the New Year trip',
+      'buttonUrl': 'trips/new-year-cruise-party/',
+      'delaySeconds': 4,
+      'mobileImage': '',
+      'imagePosition': 'center',
+      'mobileImagePosition': 'center',
+      'conditions':
+          'See the trip page for departure dates, inclusions and booking terms.',
+      'priceLabel': '',
+      'frequency': 'session',
+    },
     'storyHighlights': {'enabled': false, 'items': <Object>[]},
     'pages': websitePagesDefaults,
     'tripGallery': {'autoSlide': true, 'intervalSeconds': 3},
@@ -175,6 +203,54 @@ class HomepageConfig {
       decoded,
       'homepage',
     );
+    final festival = data['festival'] as Map;
+    for (final key in ['enabled', 'showCountdown']) {
+      if (festival[key] is! bool)
+        throw FormatException('Festival $key must be on or off.');
+    }
+    for (final key in [
+      'id', 'festival', 'title', 'description', 'offer', 'image', 'imageAlt',
+      'startsAt', 'endsAt', 'countdownAt', 'countdownLabel', 'animation',
+      'buttonLabel', 'buttonUrl', 'mobileImage', 'imagePosition',
+      'mobileImagePosition', 'conditions', 'priceLabel', 'frequency',
+    ]) {
+      if (festival[key] is! String)
+        throw FormatException('Festival $key must be text.');
+    }
+    if (!RegExp(r'^[a-zA-Z0-9_-]{1,80}$').hasMatch(festival['id'] as String))
+      throw const FormatException('Use a simple campaign ID.');
+    for (final key in ['image', 'mobileImage']) {
+      final path = festival[key] as String;
+      if (path.isNotEmpty && (!path.startsWith('images/') || !safeImage(path)))
+        throw const FormatException('Choose a library photo.');
+    }
+    if ((festival['image'] as String).isEmpty)
+      throw const FormatException('Choose a festival picture.');
+    for (final key in ['startsAt', 'endsAt', 'countdownAt']) {
+      if (DateTime.tryParse(festival[key] as String) == null ||
+          !RegExp(r'(Z|[+-][0-9]{2}:[0-9]{2})$')
+              .hasMatch(festival[key] as String))
+        throw FormatException('Festival $key needs a date with timezone.');
+    }
+    if (!DateTime.parse(festival['endsAt'] as String)
+        .isAfter(DateTime.parse(festival['startsAt'] as String)))
+      throw const FormatException('End must follow start.');
+    if (!const ['none', 'sparkles', 'confetti', 'fireworks']
+            .contains(festival['animation']) ||
+        !const ['session', 'daily'].contains(festival['frequency']))
+      throw const FormatException('Unsupported campaign options.');
+    final link = festival['buttonUrl'] as String;
+    if ((!link.startsWith('trips/') &&
+            link != 'trips.html' &&
+            !link.startsWith('trips.html?')) ||
+        link.contains('..') ||
+        link.contains(':') ||
+        link.contains('\\'))
+      throw const FormatException('Choose a local trip link.');
+    if (festival['delaySeconds'] is! int ||
+        (festival['delaySeconds'] as int) < 0 ||
+        (festival['delaySeconds'] as int) > 60)
+      throw const FormatException('Delay must be 0–60 seconds.');
     validateDesigner(data);
     final rawSections = decoded['sections'];
     if (rawSections is Map &&

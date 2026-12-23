@@ -1,3 +1,4 @@
+import '../widgets/festival_campaign_editor.dart';
 import '../widgets/manager_page_layout.dart';
 import '../widgets/website_pages_editor.dart';
 import '../services/google_review_service.dart';
@@ -311,6 +312,7 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
     final keys = switch (_group) {
       'Homepage designer' => [for(final key in ['homeLayout','explorer']) if(_draft!.containsKey(key)) key],
       'Hero' => ['hero'],
+      'Festival campaign' => ['festival'],
       'Story highlights' => ['storyHighlights'],
       'Appearance' => ['presentation'],
       'Trip gallery' => ['tripGallery', if (_draft!.containsKey('tripPageLayout')) 'tripPageLayout'],
@@ -1139,6 +1141,7 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                     ManagerSectionPicker(
                       sections: const [
                         'All',
+                        'Festival campaign',
                         'Homepage designer',
                         'Hero',
                         'Appearance',
@@ -1271,6 +1274,110 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                         onChanged: (value) =>
                             setState(() => _draft!['storyHighlights'] = value),
                       ),
+                    if (_group == 'Festival campaign') ...[
+                      FestivalCampaignEditor(
+                        key: ValueKey('festival-$_sectionsRevision'),
+                        value: Map<String, dynamic>.from(
+                          _draft!['festival'] as Map,
+                        ),
+                        onChanged: (value) =>
+                            setState(() => _draft!['festival'] = value),
+                        choosePhoto: () => Navigator.push<String>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const ManagerToolsScreen(
+                              tool: ManagerDestination.library,
+                              choosePhoto: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (context) {
+                            final f = _draft!['festival'] as Map;
+                            return Dialog(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 620,
+                                ),
+                                child: SingleChildScrollView(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(24),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'Festival draft preview — not published',
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.titleMedium,
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Image.network(
+                                          'https://raw.githubusercontent.com/' +
+                                              _target.repositoryOwner +
+                                              '/' +
+                                              _target.repositoryName +
+                                              '/' +
+                                              _target.branch +
+                                              '/' +
+                                              (f['image'] as String),
+                                          height: 200,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => const Text(
+                                            'Library photo preview unavailable',
+                                          ),
+                                        ),
+                                        Text(f['festival'] as String),
+                                        Text(
+                                          f['title'] as String,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.headlineMedium,
+                                        ),
+                                        Text(f['description'] as String),
+                                        Text(f['offer'] as String),
+                                        Text(f['conditions'] as String),
+                                        if (f['showCountdown'] == true)
+                                          Text(
+                                            (f['countdownLabel'] as String) +
+                                                ' · ' +
+                                                (f['countdownAt'] as String),
+                                          ),
+                                        FilledButton(
+                                          onPressed: () {},
+                                          child: Text(
+                                            f['buttonLabel'] as String,
+                                          ),
+                                        ),
+                                        Text(
+                                          'Animation: ' +
+                                              (f['animation'] as String) +
+                                              ' · Campaign ' +
+                                              (f['enabled'] == true
+                                                  ? 'on'
+                                                  : 'off'),
+                                        ),
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context),
+                                          child: const Text('Close preview'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        icon: const Icon(Icons.preview),
+                        label: const Text('Preview festival draft'),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
                     if (_group == 'All' || _group == 'Hero') ...[
                       Text(
                         'Hero / Background',

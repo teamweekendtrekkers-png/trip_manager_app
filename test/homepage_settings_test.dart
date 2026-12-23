@@ -1167,6 +1167,17 @@ void main() {
     });
   });
 
+  testWidgets('festival section publishes only campaign edits', (tester) async {
+    final github = await openEditor(tester);
+    await tapKey(tester, 'homepage-group-Festival campaign');
+    await tester.ensureVisible(find.byKey(const ValueKey('festival-title')));
+    await tester.enterText(find.byKey(const ValueKey('festival-title')), 'Celebrate together');
+    await publish(tester);
+    final saved=HomepageConfig.parse(github.calls.single.values.single).toJson();
+    expect(saved['festival']['title'],'Celebrate together');
+    expect(saved['festival']['enabled'],false);
+    expect(saved['hero'],config().toJson()['hero']);
+  });
   if (!Platform.isAndroid) {
     for (final dark in [false, true]) {
       testWidgets('homepage editor golden ${dark ? 'dark' : 'light'}', (

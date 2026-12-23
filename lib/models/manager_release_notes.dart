@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.108.0+130': [
+    'Create reusable festival pop-ups with Trip Manager controls.',
+    'Choose library photos, campaign dates, countdowns, links and optional animations.',
+    'Preview, publish, enable or disable a festival campaign from Website settings.',
+  ],
   '1.107.0+129': [
     'Choose six trip views, including Details on desktop and Medium cards on mobile.',
     'Choose visible columns and keep your layout on this device.',
