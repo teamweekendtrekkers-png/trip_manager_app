@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.107.0+129': [
+    'Choose six trip views, including Details on desktop and Medium cards on mobile.',
+    'Choose visible columns and keep your layout on this device.',
+    'Edit dates, prices and payment accounts from the catalogue.',
+  ],
   '1.106.0+128': [
     'Reorder custom pickup points by dragging or using Move up and Move down.',
     'Compare times and landmarks before applying the order to your draft.',

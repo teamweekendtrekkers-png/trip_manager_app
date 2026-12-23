@@ -38,14 +38,18 @@ import '../widgets/manager_navigation.dart';
 import 'reusable_libraries_screen.dart';
 import '../widgets/trip_price.dart';
 
+part 'catalogue_views.dart';
+
 class TripsListScreen extends StatefulWidget {
   const TripsListScreen({
     super.key,
     this.initialDestination = ManagerDestination.trips,
     this.toolsService,
+    this.fixedView,
   });
   final ManagerDestination initialDestination;
   final GitHubService? toolsService;
+  final CatalogueView? fixedView;
 
   @override
   State<TripsListScreen> createState() => _TripsListScreenState();
@@ -60,6 +64,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
   int _bookingFilterRequest = 0;
   String _searchQuery = '';
   bool _showFeaturedOnly = false;
+  final _preferences = CataloguePreferences();
   String _tripFilter = 'All';
   TripWorkspaceSort _tripSort = TripWorkspaceSort.website;
   bool _publishing = false;
@@ -1328,6 +1333,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
                                     );
                                   }
 
+                                  final view = widget.fixedView ?? _preferences.resolve(context);
                                   final trips = sortTripWorkspace(
                                     searchResults
                                         .where(
@@ -1429,6 +1435,8 @@ class _TripsListScreenState extends State<TripsListScreen> {
                                                 'trip-results-count',
                                               ),
                                             ),
+                                            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                                            if (widget.fixedView == null) _preferences.controls(context, view, () => setState(() {})),
                                             DropdownButton<TripWorkspaceSort>(
                                               key: const Key('trip-sort'),
                                               value: _tripSort,
@@ -1454,13 +1462,14 @@ class _TripsListScreenState extends State<TripsListScreen> {
                                                   ),
                                               ],
                                             ),
+                                            ]),
                                           ],
                                         ),
                                       ),
                                       Expanded(
                                         child: RefreshIndicator(
                                           onRefresh: _confirmAndRefresh,
-                                          child: ReorderableListView.builder(
+                                          child: _catalogueBody(view: view, hidden: _preferences.hidden,
                                             key: ValueKey<String>(
                                               '$_searchQuery|$_tripFilter|$_showFeaturedOnly|$_tripSort',
                                             ),
@@ -1508,6 +1517,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
                                                       : tripId,
                                                 ),
                                                 child: _TripCard(
+                                                  view: view, hidden: _preferences.hidden,
                                                   accountLabel: _payment?.label(tripId) ?? '',
                                                   changeAccount:()async{
                                                     await Navigator.push(context,MaterialPageRoute(builder:(_)=>CommerceSettingsScreen(tripId:tripId)));
@@ -2393,7 +2403,10 @@ class _TripCard extends StatelessWidget {
 
   final String accountLabel;
   final VoidCallback changeAccount;
+  final CatalogueView view;
+  final Set<String> hidden;
   const _TripCard({
+    required this.view, required this.hidden,
     required this.accountLabel,
     required this.changeAccount,
     required this.trip,
@@ -2441,6 +2454,7 @@ class _TripCard extends StatelessWidget {
     );
     final desktop = viewportWidth >= managerDesktopBreakpoint;
     final colors = Theme.of(context).colorScheme;
+    if (view != CatalogueView.classic) return _alternate(context, name.toString(), date);
     final photoSize = narrow ? 56.0 : 80.0;
 
     return Opacity(
@@ -2692,9 +2706,18 @@ class _TripCard extends StatelessWidget {
                   ),
                 ),
                 // Actions
-                PopupMenuButton<String>(
+                _actions(context, isFeatured),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _actions(BuildContext context, bool isFeatured) => PopupMenuButton<String>(
                   onSelected: (value) {
-                    if (value == 'duplicate') {
+                    if (value == 'account') { changeAccount(); } else if (value == 'duplicate') {
                       onDuplicate();
                     } else if (value == 'whatsapp') {
                       MessageButton.trip(trip).open(context);
@@ -2712,6 +2735,9 @@ class _TripCard extends StatelessWidget {
                   },
                   tooltip: 'Trip actions',
                   itemBuilder: (context) => [
+                    if (view != CatalogueView.classic) ...[
+                      const PopupMenuItem(value: 'account', child: Text('Change payment account')),
+                    ],
                     if (publishedSlug?.isNotEmpty == true)
                       const PopupMenuItem(
                         value: 'copy-link',
@@ -2777,14 +2803,7 @@ class _TripCard extends StatelessWidget {
                       ),
                     ),
                   ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+                );
 
   Future<void> _copyPublishedLink(BuildContext context) async {
     final slug = publishedSlug;

@@ -53,7 +53,7 @@ void main() {
         ChangeNotifierProvider<TripsProvider>.value(value: trips),
         ChangeNotifierProvider<SettingsProvider>.value(value: settings),
       ],
-      child: const MaterialApp(home: TripsListScreen()),
+      child: const MaterialApp(home: TripsListScreen(fixedView: CatalogueView.classic)),
     );
   }
 

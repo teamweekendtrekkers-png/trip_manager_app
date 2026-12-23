@@ -44,7 +44,7 @@ void main() {
         _withAppProviders(
           trips: providers.trips,
           settings: providers.settings,
-          child: _goldenApp(const TripsListScreen()),
+          child: _goldenApp(const TripsListScreen(fixedView: CatalogueView.classic)),
         ),
       );
       await tester.pump(const Duration(milliseconds: 100));
@@ -70,7 +70,7 @@ void main() {
         _withAppProviders(
           trips: providers.trips,
           settings: providers.settings,
-          child: _goldenApp(const TripsListScreen()),
+          child: _goldenApp(const TripsListScreen(fixedView: CatalogueView.classic)),
         ),
       );
       await tester.pumpAndSettle();
@@ -107,7 +107,7 @@ void main() {
         _withAppProviders(
           trips: providers.trips,
           settings: providers.settings,
-          child: _goldenApp(const TripsListScreen()),
+          child: _goldenApp(const TripsListScreen(fixedView: CatalogueView.classic)),
         ),
       );
       await tester.pumpAndSettle();

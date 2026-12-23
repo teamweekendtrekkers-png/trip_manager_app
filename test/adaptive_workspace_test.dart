@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:trip_manager_app/services/draft_store.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
@@ -18,6 +20,65 @@ import 'package:trip_manager_app/screens/trip_edit_screen.dart';
 import 'package:trip_manager_app/widgets/trip_editor_sections.dart';
 
 void main() {
+  for (final width in [320.0, 768.0, 1366.0]) {
+    testWidgets('catalogue defaults and six views at $width', (tester) async {
+      await _setSize(tester, Size(width, 960));
+      final providers = await _providers();
+      await tester.pumpWidget(_app(providers));
+      await tester.pumpAndSettle();
+      final before = providers.trips.trips.toString();
+      final selector = find.byTooltip('Change trip view');
+      expect(find.descendant(of: selector, matching: find.byIcon(
+        width >= 1100 ? CatalogueView.details.icon : CatalogueView.medium.icon,
+      )), findsOneWidget);
+      for (final view in CatalogueView.values) {
+        await tester.tap(selector);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(view.label).last);
+        await tester.pumpAndSettle();
+        expect(find.text('Coorg Weekend'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+      expect(providers.trips.trips.toString(), before);
+    });
+  }
+  test('Catalogue layout and columns persist across storage restart', () async {
+    final dir = await Directory.systemTemp.createTemp('catalogue-');
+    Hive.init(dir.path);
+    addTearDown(() async {
+      await DraftStore.close();
+      await dir.delete(recursive: true);
+    });
+    await DraftStore.init();
+    final prefs = CataloguePreferences()
+      ..selected = CatalogueView.details
+      ..hidden = {'Duration'};
+    await prefs.persist();
+    await DraftStore.close();
+    await DraftStore.init();
+    final restored = CataloguePreferences();
+    expect(restored.selected, CatalogueView.details);
+    expect(restored.hidden, {'Duration'});
+  });
+
+  testWidgets('Details lets you choose visible columns', (tester) async {
+    await _setSize(tester, const Size(768, 1000));
+    await tester.pumpWidget(_app(await _providers()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Change trip view'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Details').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Choose columns'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Duration').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Choose columns'), findsOneWidget);
+    expect(find.text('Duration'), findsNothing);
+    expect(find.text('UPI account'), findsOneWidget);
+  });
   testWidgets('Home opens reusable libraries without editing a trip', (
     tester,
   ) async {
