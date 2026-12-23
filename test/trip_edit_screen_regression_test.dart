@@ -83,6 +83,30 @@ void main() {
     expect(saved['thingsToCarry'], ['Water', 'Torch']);
   });
 
+  testWidgets('reorder pickup points preserves same-name stops in the draft', (tester) async {
+    final stops = [
+      for (final time in ['8 PM', '9 PM'])
+        {'name': 'Majestic', 'time': time, 'landmark': 'Gate $time', 'map': 'map-$time'},
+    ];
+    final trip = tripWithDates(['Jan 1-2, 2099'])..['boardingLocations'] = stops;
+    final provider = TripsProvider(AppSettings())..addTrip(trip);
+    await tester.pumpWidget(buildSubject(provider, trip));
+    final button = find.text('Reorder pickup points');
+    await tester.scrollUntilVisible(button, 250, maxScrolls: 50,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Move item 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move down'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply order'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('editor-save-draft')));
+    await tester.pumpAndSettle();
+    expect(provider.trips.single['boardingLocations'], stops.reversed.toList());
+  });
+
   testWidgets('reuse pickup points saves only the target trip draft', (tester) async {
     tester.view.physicalSize = const Size(1080, 1600);
     tester.view.devicePixelRatio = 1;

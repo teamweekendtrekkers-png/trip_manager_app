@@ -2421,6 +2421,24 @@ class _TripEditScreenState extends State<TripEditScreen>
                   ],
                 ),
                 const SizedBox(height: 8),
+                if (boardingLocations.length > 1)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.reorder),
+                      label: const Text('Reorder pickup points'),
+                      onPressed: () => _reorderList(
+                        'boardingLocations',
+                        'pickup points',
+                        boardingLocations,
+                        label: (stop) => [
+                          stop['name'] ?? 'Unnamed Location',
+                          stop['time'],
+                          stop['landmark'],
+                        ].where((v) => v != null && v.toString().isNotEmpty).join(' · '),
+                      ),
+                    ),
+                  ),
                 ...boardingLocations.asMap().entries.map((entry) {
                   final index = entry.key;
                   final loc = entry.value;
@@ -2649,13 +2667,14 @@ class _TripEditScreenState extends State<TripEditScreen>
     });
   }
 
-  Future<void> _reorderList(
+  Future<void> _reorderList<T>(
     String field,
     String title,
-    List<String> items,
-  ) async {
+    List<T> items, {
+    String Function(T)? label,
+  }) async {
     final order = List<int>.generate(items.length, (index) => index);
-    final result = await showDialog<List<String>>(
+    final result = await showDialog<List<T>>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
@@ -2672,7 +2691,9 @@ class _TripEditScreenState extends State<TripEditScreen>
               itemBuilder: (context, index) => ListTile(
                 key: ValueKey(order[index]),
                 contentPadding: EdgeInsets.zero,
-                title: FormattedText(items[order[index]]),
+                title: label == null
+                    ? FormattedText(items[order[index]].toString())
+                    : Text(label(items[order[index]])),
                 leading: ReorderableDragStartListener(
                   index: index,
                   child: const Padding(
@@ -2707,7 +2728,7 @@ class _TripEditScreenState extends State<TripEditScreen>
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(context, [
+              onPressed: () => Navigator.pop(context, <T>[
                 for (final index in order) items[index],
               ]),
               child: const Text('Apply order'),

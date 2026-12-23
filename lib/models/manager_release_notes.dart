@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.106.0+128': [
+    'Reorder custom pickup points by dragging or using Move up and Move down.',
+    'Compare times and landmarks before applying the order to your draft.',
+  ],
   '1.105.0+127': [
     'Choose Classic or Explorer in Homepage designer and preview before publishing.',
     'Arrange collections, schedule promotions and customize banner motion.',
