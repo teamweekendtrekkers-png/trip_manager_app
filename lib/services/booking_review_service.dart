@@ -28,10 +28,16 @@ class BookingReviewService {
         'p_amount':amount,'p_method':method,'p_reference':reference,'p_note':note,
       }) as Map<String,dynamic>;
 
-  Future<List<Map<String, dynamic>>> checkoutLeads() async {
+  Future<bool> moveLead(Map<String,dynamic> lead,String folder) async =>
+      await _rpc('twt_move_lead', {
+        'p_id': lead['lead_id'], 'p_revision':lead['revision'], 'p_folder':folder,
+      }) as bool;
+
+  Future<List<Map<String, dynamic>>> checkoutLeads({String folder='Active'}) async {
     final rows = <Map<String, dynamic>>[];
     while (true) {
-      final page = await _rpc('twt_checkout_leads', {
+      final page = await _rpc('twt_leads_in_folder', {
+        'p_folder':folder,
         if (rows.isNotEmpty) 'p_before': rows.last['created_at'],
         if (rows.isNotEmpty) 'p_cursor': rows.last['lead_id'],
       }) as List;

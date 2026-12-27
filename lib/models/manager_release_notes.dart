@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.114.0+136': [
+    'Delete checkout enquiries or mark them as duplicates after confirmation.',
+    'Restore enquiries from Deleted or Duplicates with their earlier follow-up status.',
+    'Converted bookings and payments stay protected.',
+  ],
   '1.113.0+135': [
     'Sign in once for Bookings, payments, Checkout Leads and Customer Journey.',
     'Resume Pickup check-ins separately after restarting Manager.',

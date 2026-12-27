@@ -105,6 +105,7 @@ class CheckoutLeadsScreen extends StatefulWidget {
 
 class _Leads extends State<CheckoutLeadsScreen> {
   List<Lead> rows = [];
+  String folder = 'Active';
   final search = TextEditingController();
   final filters = <String, String>{};
   bool ascending = false;
@@ -127,7 +128,7 @@ class _Leads extends State<CheckoutLeadsScreen> {
       failed = false;
     });
     try {
-      rows = await widget.service.checkoutLeads();
+      rows = await widget.service.checkoutLeads(folder: folder);
     } catch (_) {
       rows = [];
       failed = true;
@@ -420,6 +421,71 @@ class _Leads extends State<CheckoutLeadsScreen> {
     }
   }
 
+  Future<void> move(Lead r, String target) async {
+    final action = switch (target) {
+      'Deleted' => 'Delete enquiry',
+      'Duplicates' => 'Mark as duplicate',
+      _ => 'Restore enquiry',
+    };
+    final message = switch (target) {
+      'Deleted' =>
+        'You can restore this enquiry from Deleted. Bookings and payments stay unchanged.',
+      'Duplicates' =>
+        'Only this enquiry moves to Duplicates. Other enquiries stay unchanged.',
+      _ => 'This enquiry returns to Active with its original follow-up status.',
+    };
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('$action?'),
+        content: SingleChildScrollView(
+          child: Text(
+            [
+              r['full_name'],
+              r['trip_name'],
+              r['departure_label'],
+              created(r),
+              '',
+              message,
+            ].join('\n'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: target == 'Deleted'
+                ? FilledButton.styleFrom(
+                    backgroundColor: Theme.of(ctx).colorScheme.error,
+                  )
+                : null,
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => busy = true);
+    try {
+      final saved = await widget.service.moveLead(r, target);
+      if (!mounted) return;
+      tell(
+        saved
+            ? 'Enquiry moved to $target'
+            : 'Enquiry changed. Review the latest version.',
+      );
+      await load();
+    } catch (_) {
+      if (mounted) {
+        tell('Could not confirm the change. Refresh before retrying.');
+        setState(() => busy = false);
+      }
+    }
+  }
+
   Widget card(Lead r) {
     final digits = r['phone'].toString().replaceAll(RegExp('[^0-9]'), '');
     final number = digits.length == 10 ? '91' + digits : digits;
@@ -464,31 +530,59 @@ class _Leads extends State<CheckoutLeadsScreen> {
               ),
             ),
           if (r['staff_note'] != '') Text('Staff note · ' + r['staff_note']),
-          Wrap(
-            children: [
-              TextButton(
-                onPressed: () => open(Uri.parse('tel:+' + number)),
-                child: const Text('Call'),
-              ),
-              TextButton(
-                onPressed: () => open(Uri.https('wa.me', '/' + number)),
-                child: const Text('WhatsApp'),
-              ),
-              if (r['follow_up'] != 'Converted')
-                FilledButton.tonal(
-                  onPressed: () => edit(r),
-                  child: const Text('Edit follow-up'),
+          if (folder == 'Active')
+            Wrap(
+              children: [
+                TextButton(
+                  onPressed: () => open(Uri.parse('tel:+' + number)),
+                  child: const Text('Call'),
                 ),
-              if (r['follow_up'] != 'Converted' &&
-                  r['booking_reference'] == null)
-                FilledButton(
-                  onPressed: () => convert(r),
-                  child: const Text('Verify payment & create booking'),
+                TextButton(
+                  onPressed: () => open(Uri.https('wa.me', '/' + number)),
+                  child: const Text('WhatsApp'),
                 ),
-              if (r['booking_reference'] != null)
-                SelectableText('Open Bookings · ' + r['booking_reference']),
-            ],
-          ),
+                if (r['follow_up'] != 'Converted')
+                  FilledButton.tonal(
+                    onPressed: () => edit(r),
+                    child: const Text('Edit follow-up'),
+                  ),
+                if (r['follow_up'] != 'Converted' &&
+                    r['booking_reference'] == null)
+                  FilledButton(
+                    onPressed: () => convert(r),
+                    child: const Text('Verify payment & create booking'),
+                  ),
+                if (r['booking_reference'] != null)
+                  SelectableText('Open Bookings · ' + r['booking_reference']),
+              ],
+            ),
+          if (r['follow_up'] != 'Converted')
+            Wrap(
+              spacing: 8,
+              children: [
+                if (folder == 'Active')
+                  TextButton.icon(
+                    onPressed: () => move(r, 'Duplicates'),
+                    icon: const Icon(Icons.copy_all_outlined),
+                    label: const Text('Mark as duplicate'),
+                  ),
+                if (folder != 'Active')
+                  TextButton.icon(
+                    onPressed: () => move(r, 'Active'),
+                    icon: const Icon(Icons.restore),
+                    label: const Text('Restore enquiry'),
+                  ),
+                if (folder != 'Deleted')
+                  TextButton.icon(
+                    onPressed: () => move(r, 'Deleted'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Delete enquiry'),
+                  ),
+              ],
+            ),
         ],
       ),
     );
@@ -591,9 +685,35 @@ class _Leads extends State<CheckoutLeadsScreen> {
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Verify payments in Bookings. Outcomes are staff labels. Report matches use a 24-hour window.',
+                            Wrap(
+                              spacing: 6,
+                              children: [
+                                for (final f in [
+                                  'Active',
+                                  'Duplicates',
+                                  'Deleted',
+                                ])
+                                  ChoiceChip(
+                                    label: Text(f),
+                                    selected: folder == f,
+                                    onSelected: (_) {
+                                      if (f == folder) return;
+                                      folder = f;
+                                      search.clear();
+                                      filters.clear();
+                                      load();
+                                    },
+                                  ),
+                              ],
                             ),
+                            if (folder == 'Active')
+                              const Text(
+                                'Verify payments in Bookings. Outcomes are staff labels. Report matches use a 24-hour window.',
+                              )
+                            else
+                              const Text(
+                                'Restore an enquiry to return it to Active.',
+                              ),
                             const SizedBox(height: 12),
                             TextField(
                               controller: search,

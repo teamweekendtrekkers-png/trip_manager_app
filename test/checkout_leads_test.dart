@@ -6,6 +6,13 @@ import 'package:excel/excel.dart' as x;
 
 class FakeLeads extends Fake implements BookingReviewService {
   bool converted = false;
+  String current = 'Active';
+  @override
+  Future<bool> moveLead(Lead lead, String folder) async {
+    current = folder;
+    return true;
+  }
+
   @override
   Future<Lead> convertLead(
     Lead lead,
@@ -22,30 +29,64 @@ class FakeLeads extends Fake implements BookingReviewService {
   }
 
   @override
-  Future<List<Lead>> checkoutLeads() async => [
-    {
-      'lead_id': 'abc',
-      'created_at': '2026-12-01T00:00:00Z',
-      'trip_name': 'Weekend',
-      'departure_label': 'Jan 1',
-      'full_name': 'Example',
-      'phone': '0000000000',
-      'telegram_status': 'sent',
-      'staff_note': '',
-      'total_amount': '7000',
-      'follow_up': converted ? 'Converted' : 'New',
-      if (converted) 'booking_reference': 'TEST-01',
-      'traveller_details': [
-        {'name': 'A'},
-        {'name': 'B', 'pickup': 'Stop B'},
-      ],
-    },
+  Future<List<Lead>> checkoutLeads({String folder = 'Active'}) async => [
+    if (folder == current)
+      {
+        'lead_id': 'abc',
+        'created_at': '2026-12-01T00:00:00Z',
+        'trip_name': 'Weekend',
+        'departure_label': 'Jan 1',
+        'full_name': 'Example',
+        'phone': '0000000000',
+        'telegram_status': 'sent',
+        'staff_note': '',
+        'total_amount': '7000',
+        'follow_up': converted ? 'Converted' : 'New',
+        if (converted) 'booking_reference': 'TEST-01',
+        'traveller_details': [
+          {'name': 'A'},
+          {'name': 'B', 'pickup': 'Stop B'},
+        ],
+      },
   ];
   @override
   Future<int> followUp(Lead r, String status, String note) async => 1;
 }
 
 void main() {
+  testWidgets('cancel, mark duplicate, delete and restore enquiry', (t) async {
+    final service = FakeLeads();
+    await t.pumpWidget(
+      MaterialApp(home: CheckoutLeadsScreen(service: service)),
+    );
+    await t.pumpAndSettle();
+    Future<void> tap(String s) async {
+      final f = find.text(s).last;
+      await t.ensureVisible(f);
+      await t.pumpAndSettle();
+      await t.tap(f);
+      await t.pumpAndSettle();
+    }
+
+    await tap('Example · New');
+    await tap('Delete enquiry');
+    await tap('Cancel');
+    expect(service.current, 'Active');
+    await tap('Mark as duplicate');
+    await tap('Mark as duplicate');
+    expect(find.text('0 of 0 leads'), findsOneWidget);
+    await tap('Duplicates');
+    await tap('Example · New');
+    expect(find.text('Verify payment & create booking'), findsNothing);
+    await tap('Delete enquiry');
+    await tap('Delete enquiry');
+    await tap('Deleted');
+    await tap('Example · New');
+    await tap('Restore enquiry');
+    await tap('Restore enquiry');
+    await tap('Active');
+    expect(find.text('Example · New'), findsOneWidget);
+  });
   testWidgets('cash advance is confirmed once and becomes read only', (
     t,
   ) async {
@@ -77,6 +118,9 @@ void main() {
     expect(find.text('Converted (1)'), findsOneWidget);
     await tap('Converted (1)');
     expect(find.text('Example · Converted'), findsOneWidget);
+    await tap('Example · Converted');
+    expect(find.text('Delete enquiry'), findsNothing);
+    expect(find.text('Mark as duplicate'), findsNothing);
     expect(find.text('Verify payment & create booking'), findsNothing);
   });
   test('date sort keeps trips together across years', () {
