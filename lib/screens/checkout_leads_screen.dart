@@ -1,0 +1,419 @@
+import 'dart:io';
+import 'package:excel/excel.dart' as x;
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../services/booking_review_service.dart';
+
+typedef Lead = Map<String, dynamic>;
+const stages = ['New', 'Contacted', 'Follow up', 'Closed'];
+String report(Lead r) => r['booking_reference'] == null
+    ? 'No matching report'
+    : 'Matching report · ' + (r['payment_review_status'] ?? 'Submitted');
+String created(Lead r) =>
+    DateTime.parse(r['created_at'])
+        .toUtc()
+        .add(const Duration(hours: 5, minutes: 30))
+        .toString()
+        .substring(0, 16) +
+    ' IST';
+List people(Lead r) => r['traveller_details'] ?? [];
+const fields = ['name', 'age', 'phone', 'email', 'pickup'];
+List<int> leadExcel(List<Lead> rows) {
+  final book = x.Excel.createExcel();
+  final sheet = book[book.getDefaultSheet()!];
+  void add(List values) => sheet.appendRow(
+    values.map((v) => x.TextCellValue((v ?? '').toString())).toList(),
+  );
+  add([
+    'Lead ID',
+    'Started',
+    'Trip',
+    'Departure',
+    'Contact',
+    'Email',
+    'Phone',
+    'Alternate',
+    'Group size',
+    'Group quote (INR)',
+    'Coupon',
+    'Requests',
+    'Report match',
+    'Reference',
+    'Telegram',
+    'Status',
+    'Staff note',
+    'Traveller',
+    'Age',
+    'Traveller phone',
+    'Traveller email',
+    'Pickup',
+  ]);
+  for (final r in rows) {
+    for (final t in people(r).isEmpty ? [{}] : people(r)) {
+      add([
+        r['lead_id'],
+        created(r),
+        r['trip_name'],
+        r['departure_label'],
+        r['full_name'],
+        r['email'],
+        r['phone'],
+        r['alternate_phone'],
+        r['travellers'],
+        r['total_amount'],
+        r['coupon_code'],
+        r['special_requests'],
+        report(r),
+        r['booking_reference'],
+        r['telegram_status'],
+        r['follow_up'],
+        r['staff_note'],
+        for (final f in fields) t[f],
+      ]);
+    }
+  }
+  return book.encode()!;
+}
+
+class CheckoutLeadsScreen extends StatefulWidget {
+  final BookingReviewService service;
+  const CheckoutLeadsScreen({super.key, required this.service});
+  @override
+  State<CheckoutLeadsScreen> createState() => _Leads();
+}
+
+class _Leads extends State<CheckoutLeadsScreen> {
+  List<Lead> rows = [];
+  final search = TextEditingController();
+  final filters = <String, String>{};
+  bool busy = true, failed = false;
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      busy = true;
+      failed = false;
+    });
+    try {
+      rows = await widget.service.checkoutLeads();
+    } catch (_) {
+      rows = [];
+      failed = true;
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  void tell(String msg) {
+    if (mounted)
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> edit(Lead r) async {
+    String status = r['follow_up'], note = r['staff_note'];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(r['full_name']),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: status,
+                decoration: const InputDecoration(
+                  labelText: 'Follow-up status',
+                ),
+                items: [
+                  for (final s in stages)
+                    DropdownMenuItem(value: s, child: Text(s)),
+                ],
+                onChanged: (s) => status = s!,
+              ),
+              TextFormField(
+                initialValue: note,
+                maxLength: 1500,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'Private staff note',
+                ),
+                onChanged: (v) => note = v,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => busy = true);
+    try {
+      final rev = await widget.service.followUp(r, status, note);
+      if (rev < 0) {
+        tell('Another admin updated this lead. Review the latest note.');
+        if (mounted) await load();
+        return;
+      }
+      r.addAll({
+        'follow_up': status,
+        'staff_note': note.trim(),
+        'revision': rev,
+      });
+      tell('Follow-up saved');
+    } catch (_) {
+      tell('Could not save. Refresh and try again.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> export(List<Lead> selected) async {
+    try {
+      final dir = Platform.isWindows
+          ? await getDownloadsDirectory()
+          : await getTemporaryDirectory();
+      final file = File(
+        dir!.path +
+            '/checkout-leads-' +
+            DateTime.now().millisecondsSinceEpoch.toString() +
+            '.xlsx',
+      );
+      await file.writeAsBytes(leadExcel(selected), flush: true);
+      if (Platform.isWindows) {
+        tell('Saved to ' + file.path);
+      } else {
+        await Share.shareXFiles([XFile(file.path)]);
+      }
+    } catch (_) {
+      tell('Could not export leads. Check storage and retry.');
+    }
+  }
+
+  Future<void> open(Uri uri) async {
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {}
+    tell('Could not open the link. Copy the phone number instead.');
+  }
+
+  Widget card(Lead r) {
+    final digits = r['phone'].toString().replaceAll(RegExp('[^0-9]'), '');
+    final number = digits.length == 10 ? '91' + digits : digits;
+    return Card(
+      child: ExpansionTile(
+        key: ValueKey(r['lead_id']),
+        title: Text(r['full_name'] + ' · ' + r['follow_up']),
+        subtitle: Text(
+          [
+            r['trip_name'],
+            r['departure_label'],
+            created(r),
+            report(r),
+          ].join('\n'),
+        ),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        childrenPadding: const EdgeInsets.all(16),
+        children: [
+          SelectableText(
+            [
+              r['phone'],
+              r['alternate_phone'],
+              r['email'],
+              'Travellers · ' + r['travellers'].toString(),
+              'Group quote · ₹' + r['total_amount'].toString(),
+              r['coupon_code'],
+              r['special_requests'],
+              r['booking_reference'],
+              'Telegram · ' + r['telegram_status'],
+            ].where((v) => v != null && v != '').join('\n'),
+          ),
+          for (final t in people(r))
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: SelectableText(
+                [
+                  for (final f in fields)
+                    if (t[f] != null) f + ' · ' + t[f].toString(),
+                ].join('\n'),
+              ),
+            ),
+          if (r['staff_note'] != '') Text('Staff note · ' + r['staff_note']),
+          Wrap(
+            children: [
+              TextButton(
+                onPressed: () => open(Uri.parse('tel:+' + number)),
+                child: const Text('Call'),
+              ),
+              TextButton(
+                onPressed: () => open(Uri.https('wa.me', '/' + number)),
+                child: const Text('WhatsApp'),
+              ),
+              FilledButton.tonal(
+                onPressed: () => edit(r),
+                child: const Text('Edit follow-up'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final keys = <String, String Function(Lead)>{
+      'Trip': (r) => r['trip_name'],
+      'Departure': (r) => r['departure_label'],
+      'Payment report': report,
+      'Follow-up': (r) => r['follow_up'],
+    };
+    final q = search.text.trim().toLowerCase();
+    final selected = rows
+        .where(
+          (r) =>
+              filters.entries.every((e) => keys[e.key]!(r) == e.value) &&
+              [
+                r['full_name'],
+                r['phone'],
+                r['email'],
+                r['trip_name'],
+                r['booking_reference'],
+                ...people(r),
+              ].join(' ').toLowerCase().contains(q),
+        )
+        .toList();
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Checkout Leads'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: busy ? null : load,
+            icon: const Icon(Icons.refresh),
+          ),
+          IconButton(
+            tooltip: 'Download Excel',
+            onPressed: busy || selected.isEmpty ? null : () => export(selected),
+            icon: const Icon(Icons.download),
+          ),
+        ],
+      ),
+      body: busy
+          ? const Center(child: CircularProgressIndicator())
+          : failed
+          ? Center(
+              child: OutlinedButton(
+                onPressed: load,
+                child: const Text('Cannot load leads. Retry'),
+              ),
+            )
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 940),
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: selected.length + 1,
+                  itemBuilder: (_, i) => i > 0
+                      ? card(selected[i - 1])
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'These contacts reached payment. Matches are estimates within 24 hours. Verify payment in Bookings before requesting money.',
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: search,
+                              onChanged: (_) => setState(() {}),
+                              decoration: const InputDecoration(
+                                labelText: 'Search name, phone, email or trip',
+                                prefixIcon: Icon(Icons.search),
+                              ),
+                            ),
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                for (final k in keys.keys)
+                                  SizedBox(
+                                    width: 212,
+                                    child: DropdownButton<String>(
+                                      isExpanded: true,
+                                      hint: Text(k),
+                                      value: filters[k],
+                                      items: [
+                                        DropdownMenuItem(
+                                          value: '',
+                                          child: Text('All · ' + k),
+                                        ),
+                                        for (final v in ({
+                                          ...rows.map(keys[k]!),
+                                          if (filters.containsKey(k))
+                                            filters[k]!,
+                                        }..remove('')).toList()..sort())
+                                          DropdownMenuItem(
+                                            value: v,
+                                            child: Text(
+                                              v,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                      ],
+                                      onChanged: (v) => setState(() {
+                                        if (v == '') {
+                                          filters.remove(k);
+                                        } else {
+                                          filters[k] = v!;
+                                        }
+                                      }),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  selected.length.toString() +
+                                      ' of ' +
+                                      rows.length.toString() +
+                                      ' leads',
+                                ),
+                                TextButton(
+                                  onPressed: () => setState(() {
+                                    filters.clear();
+                                    search.clear();
+                                  }),
+                                  child: const Text('Reset filters'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ),
+    );
+  }
+}

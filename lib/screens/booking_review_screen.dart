@@ -1,3 +1,4 @@
+import 'checkout_leads_screen.dart';
 import '../services/booking_review_filter.dart';
 import '../widgets/whatsapp_messages.dart';
 import 'package:flutter/material.dart';
@@ -452,7 +453,16 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
           ] else if (widget.pickupManifest)
             ..._pickupList()
           else ...[
-            Text('Booking queue', style: Theme.of(context).textTheme.titleMedium),
+            Wrap(spacing: 16, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('Booking queue', style: Theme.of(context).textTheme.titleMedium),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.contacts_outlined),
+                label: const Text('Checkout Leads'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => CheckoutLeadsScreen(service: service),
+                )),
+              ),
+            ]),
             const SizedBox(height: 12),
             TextField(
               controller: search,

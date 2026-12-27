@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.109.0+131': [
+    'Open Checkout Leads in Bookings to review travellers and matching payment reports.',
+    'Filter leads, call or open WhatsApp, save private follow-up notes and export to Excel.',
+  ],
   '1.108.0+130': [
     'Create reusable festival pop-ups with Trip Manager controls.',
     'Choose library photos, campaign dates, countdowns, links and optional animations.',

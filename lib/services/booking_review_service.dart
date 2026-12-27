@@ -15,6 +15,26 @@ class JourneySessionStore {
 
 /// Only Customer Journey opts into device persistence.
 class BookingReviewService {
+  Future<List<Map<String, dynamic>>> checkoutLeads() async {
+    final rows = <Map<String, dynamic>>[];
+    while (true) {
+      final page = await _rpc('twt_checkout_leads', {
+        if (rows.isNotEmpty) 'p_before': rows.last['created_at'],
+        if (rows.isNotEmpty) 'p_cursor': rows.last['lead_id'],
+      }) as List;
+      rows.addAll(page.cast<Map<String, dynamic>>());
+      if (page.length < 100) return rows;
+    }
+  }
+
+  Future<int> followUp(Map<String, dynamic> lead, String status, String note) async =>
+      await _rpc('twt_follow_up_lead', {
+        'p_id': lead['lead_id'],
+        'p_revision': lead['revision'],
+        'p_status': status,
+        'p_note': note,
+      }) as int;
+
   BookingReviewService(this.github, {http.Client? client, this.store})
     : _client = client ?? http.Client();
   final GitHubService github;
