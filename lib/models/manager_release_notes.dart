@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.111.0+133': [
+    'Filter checkout leads by outcome in one tap and see counts for the selected trip and date.',
+    'See group size and quoted total before opening traveller details.',
+    'Export filtered leads and record follow-up notes from Bookings → Checkout Leads.',
+  ],
   '1.110.0+132': [
     'Review checkout leads grouped by trip and sort departures in either direction.',
     'Track Booked, Not booked and Needs follow-up separately from payment verification.',

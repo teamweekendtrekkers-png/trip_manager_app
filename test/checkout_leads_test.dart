@@ -52,6 +52,11 @@ void main() {
         MaterialApp(home: CheckoutLeadsScreen(service: FakeLeads())),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Booked (0)'));
+      await tester.pumpAndSettle();
+      expect(find.text('0 of 1 leads'), findsOneWidget);
+      await tester.tap(find.text('Booked (0)'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Other');
       await tester.pump();
       expect(find.text('0 of 1 leads'), findsOneWidget);
@@ -60,6 +65,8 @@ void main() {
       await tester.tap(find.text('Latest first'));
       await tester.pumpAndSettle();
       expect(find.text('Earliest first'), findsOneWidget);
+      await tester.ensureVisible(find.text('Example · New'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Example · New'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Edit follow-up'));

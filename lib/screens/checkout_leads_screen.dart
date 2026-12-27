@@ -247,8 +247,10 @@ class _Leads extends State<CheckoutLeadsScreen> {
         title: Text(r['full_name'] + ' · ' + r['follow_up']),
         subtitle: Text(
           [
-            r['trip_name'],
-            r['departure_label'],
+            (r['travellers'] ?? people(r).length).toString() +
+                ' travelling · ₹' +
+                (r['total_amount'] ?? '—').toString() +
+                ' quoted',
             created(r),
             report(r),
           ].join('\n'),
@@ -307,13 +309,14 @@ class _Leads extends State<CheckoutLeadsScreen> {
       'Trip': (r) => r['trip_name'],
       'Departure': (r) => r['departure_label'],
       'Payment report': report,
-      'Outcome': (r) => r['follow_up'],
     };
     final q = search.text.trim().toLowerCase();
-    final selected = rows
+    final scope = rows
         .where(
           (r) =>
-              filters.entries.every((e) => keys[e.key]!(r) == e.value) &&
+              filters.entries.every(
+                (e) => e.key == 'Outcome' || keys[e.key]!(r) == e.value,
+              ) &&
               [
                 r['full_name'],
                 r['phone'],
@@ -324,6 +327,17 @@ class _Leads extends State<CheckoutLeadsScreen> {
               ].join(' ').toLowerCase().contains(q),
         )
         .toList();
+    final selected = scope
+        .where(
+          (r) =>
+              filters['Outcome'] == null ||
+              filters['Outcome'] == r['follow_up'],
+        )
+        .toList();
+    final counts = <String, int>{};
+    for (final r in scope) {
+      counts.update(r['follow_up'], (n) => n + 1, ifAbsent: () => 1);
+    }
     selected.sort((a, b) => leadOrder(a, b, ascending));
     final dates = <String, String>{
       for (final r in rows) r['departure_label']: r['departure_date'] ?? '',
@@ -387,7 +401,7 @@ class _Leads extends State<CheckoutLeadsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'Grouped by trip and departure. Outcomes are staff notes only. Report matches are estimates within 24 hours. Verify payments in Bookings.',
+                              'Verify payments in Bookings. Outcomes are staff labels. Report matches use a 24-hour window.',
                             ),
                             const SizedBox(height: 12),
                             TextField(
@@ -457,6 +471,37 @@ class _Leads extends State<CheckoutLeadsScreen> {
                                   ),
                               ],
                             ),
+                            Wrap(
+                              spacing: 6,
+                              children: [
+                                for (final s in stages.where(
+                                  (s) =>
+                                      !['Closed', 'Follow up'].contains(s) ||
+                                      counts.containsKey(s) ||
+                                      filters['Outcome'] == s,
+                                ))
+                                  FilterChip(
+                                    label: Text(
+                                      s +
+                                          ' (' +
+                                          (counts[s] ?? 0).toString() +
+                                          ')',
+                                    ),
+                                    selected: filters['Outcome'] == s,
+                                    onSelected: (active) => setState(() {
+                                      if (active) {
+                                        filters['Outcome'] = s;
+                                      } else {
+                                        filters.remove('Outcome');
+                                      }
+                                    }),
+                                  ),
+                              ],
+                            ),
+                            if (selected.isEmpty)
+                              const Text(
+                                'No matching leads. Clear a filter or reset the search.',
+                              ),
                             Wrap(
                               alignment: WrapAlignment.spaceBetween,
                               crossAxisAlignment: WrapCrossAlignment.center,
