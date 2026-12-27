@@ -21,7 +21,11 @@ class AnalyticsScreen extends StatefulWidget {
 enum _ReportView { overview, trips, departures, releases, traffic, demand, daily, checkout, insights, team }
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
-  static BookingReviewService? _journey;
+  void _sessionChanged(){
+    if(!mounted)return;
+    setState((){if(!service.signedIn){report=null;password.clear();}});
+    if(service.signedIn && !busy && !restoring) load();
+  }
   late final BookingReviewService service;
   bool restoring = false;
   bool retryRestore = false;
@@ -100,10 +104,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     super.initState();
     service =
         widget.service ??
-        (_journey ??= BookingReviewService(
+        BookingReviewService.shared(
           GitHubService(settings: context.read<SettingsProvider>().settings),
-          store: JourneySessionStore(),
-        ));
+        );
+    service.session.addListener(_sessionChanged);
     if (service.signedIn) {
       WidgetsBinding.instance.addPostFrameCallback((_) => load());
     } else if (service.store != null) {
@@ -114,6 +118,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
   @override
   void dispose() {
+    service.session.removeListener(_sessionChanged);
     email.dispose();
     password.dispose();
     if (widget.service != null) service.dispose();
@@ -993,7 +998,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 const Text('Restoring Customer Journey…')
               else if (!service.signedIn) ...[
                 const Text(
-                  'Sign in with your booking administrator account. Customer Journey stays signed in on this device until you sign out. Your password is not saved.',
+                  'Sign in with your booking administrator account. Bookings and Customer Journey share this session on this device. Signing out ends both. Your password is not saved.',
                 ),
                 TextField(
                   controller: email,

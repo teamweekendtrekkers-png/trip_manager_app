@@ -1,4 +1,9 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.113.0+135': [
+    'Sign in once for Bookings, payments, Checkout Leads and Customer Journey.',
+    'Resume Pickup check-ins separately after restarting Manager.',
+    'Retry a saved session after a connection problem without storing passwords.',
+  ],
   '1.112.0+134': [
     'Verify a full payment or advance and turn a checkout lead into a confirmed booking.',
     'Track converted leads, payment methods and remaining balances.',

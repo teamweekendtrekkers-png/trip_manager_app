@@ -73,7 +73,18 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _run(_loadDepartures);
       });
+    }else if(service.store!=null){
+      restoring=true;
+      WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)_resume();});
     }
+  }
+
+  bool restoring=false;
+  Future<void> _resume()async{
+    await _run(()async{
+      if(await service.restore()&&mounted)await _loadDepartures();
+    });
+    if(mounted)setState(()=>restoring=false);
   }
 
   @override
@@ -647,9 +658,11 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                     ),
                   ),
                 ),
-              if (!service.signedIn) ...[
+              if(restoring) const Text('Restoring Pickup session…')
+              else if (!service.signedIn) ...[
+                if(error!=null&&service.store!=null)OutlinedButton(onPressed:busy?null:_resume,child:const Text('Retry saved session')),
                 const Text(
-                  'Use your Pickup organizer account to see private traveller details.',
+                  'Your Pickup organizer account stays signed in on this device until you sign out. Its session is separate from Bookings.',
                 ),
                 TextField(
                   controller: email,

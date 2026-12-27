@@ -1,13 +1,31 @@
 import 'dart:convert';
+import 'booking_review_service.dart' show JourneySessionStore;
 
 import 'package:http/http.dart' as http;
 
 typedef PickupDeparture = ({String slug, String title, String date, bool open});
 
 class PickupService {
-  PickupService({http.Client? client}) : _client = client ?? http.Client();
+  PickupService({http.Client? client,this.store}) : _client = client ?? http.Client();
 
-  static final organizer = PickupService();
+  static final organizer = PickupService(store: const JourneySessionStore('twt_pickup_organizer_refresh_v1'));
+  final JourneySessionStore? store;
+  int _generation=0;
+  Future<bool>? _refresh;
+  Future<bool> restore()=>_refresh??=_resume().whenComplete((){_refresh=null;});
+  Future<bool> _resume() async{
+    final generation=_generation;
+    final refresh=_refreshToken??await store?.read();
+    if(generation!=_generation||refresh==null||refresh.isEmpty)return false;
+    await _exchange('refresh_token',{'refresh_token':refresh});
+    return signedIn;
+  }
+  Future<void> _clear() async{
+    _generation++;
+    _accessToken=_refreshToken=null;
+    _expires=null;
+    await store?.save(null);
+  }
   static const _project = 'rllukahyjluwcsttpcdl.supabase.co';
   final http.Client _client;
   String? _key;
@@ -34,6 +52,7 @@ class PickupService {
   }
 
   Future<void> _exchange(String grant, Map<String, String> credentials) async {
+    final generation=_generation;
     final response = await _client
         .post(
           Uri.https(_project, '/auth/v1/token', {'grant_type': grant}),
@@ -44,7 +63,8 @@ class PickupService {
           body: jsonEncode(credentials),
         )
         .timeout(const Duration(seconds: 15));
-    if (response.statusCode >= 500 || response.statusCode == 429) {
+    if(generation!=_generation)throw StateError('Session ended.');
+    if (response.statusCode >= 500 || response.statusCode == 429 || response.statusCode==408) {
       throw StateError('Pickup sign-in is temporarily unavailable.');
     }
     final data = jsonDecode(response.body) as Map;
@@ -53,10 +73,11 @@ class PickupService {
         data['access_token'] is! String ||
         data['refresh_token'] is! String ||
         data['expires_in'] is! num) {
-      _accessToken = _refreshToken = null;
-      _expires = null;
+      await _clear();
       throw StateError('Sign in with your Pickup organizer account.');
     }
+    await store?.save(data['refresh_token'] as String);
+    if(generation!=_generation)throw StateError('Session ended.');
     _accessToken = data['access_token'] as String;
     _refreshToken = data['refresh_token'] as String;
     _expires = DateTime.now().add(
@@ -69,8 +90,7 @@ class PickupService {
 
   Future<void> signOut() async {
     final token = _accessToken;
-    _accessToken = _refreshToken = null;
-    _expires = null;
+    await _clear();
     if (token != null && _key != null) {
       try {
         await _client
@@ -95,7 +115,7 @@ class PickupService {
     }
     if (signedIn &&
         _expires!.isBefore(DateTime.now().add(const Duration(seconds: 45)))) {
-      await _exchange('refresh_token', {'refresh_token': _refreshToken!});
+      if(!await restore())throw StateError('Session ended.');
     }
     final response = await _client
         .get(
@@ -107,8 +127,7 @@ class PickupService {
         )
         .timeout(const Duration(seconds: 12));
     if (response.statusCode == 401 || response.statusCode == 403) {
-      _accessToken = _refreshToken = null;
-      _expires = null;
+      await _clear();
       throw StateError('Pickup access expired. Sign in again.');
     }
     // Older Pickup projects may not have the captain boarding migration yet.
@@ -134,7 +153,7 @@ class PickupService {
   }) async {
     if (!signedIn) throw StateError('Sign in with your Pickup organizer account.');
     if (_expires!.isBefore(DateTime.now().add(const Duration(seconds: 45)))) {
-      await _exchange('refresh_token', {'refresh_token': _refreshToken!});
+      if(!await restore())throw StateError('Session ended.');
     }
     final action = generate ? 'generate_list_access'
         : username != null ? 'set_list_access' : 'get_saved_list_access';
@@ -152,8 +171,7 @@ class PickupService {
       }),
     ).timeout(const Duration(seconds: 15));
     if (response.statusCode == 401 || response.statusCode == 403) {
-      _accessToken = _refreshToken = null;
-      _expires = null;
+      await _clear();
       throw StateError('Sign in again with your Pickup organizer account.');
     }
     if (response.statusCode == 409) {
@@ -290,7 +308,7 @@ class PickupService {
   }) async {
     if (!signedIn) throw StateError('Sign in to manage check-ins.');
     if (_expires!.isBefore(DateTime.now().add(const Duration(seconds: 45)))) {
-      await _exchange('refresh_token', {'refresh_token': _refreshToken!});
+      if(!await restore())throw StateError('Session ended.');
     }
     final request = http.Request(
       code == null && !departureEdit ? 'POST' : 'PATCH',
@@ -324,8 +342,7 @@ class PickupService {
       );
     }
     if (response.statusCode == 401 || response.statusCode == 403) {
-      _accessToken = _refreshToken = null;
-      _expires = null;
+      await _clear();
       throw StateError('Pickup access expired. Sign in again.');
     }
     if (response.statusCode != 200 && response.statusCode != 201) {

@@ -77,14 +77,36 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
     filter = widget.initialFilter;
     service =
         widget.service ??
-        BookingReviewService(
+        BookingReviewService.shared(
           GitHubService(settings: context.read<SettingsProvider>().settings),
         );
-    if (widget.borrowSession && service.signedIn) {
+    service.session.addListener(_sessionChanged);
+    if ((widget.borrowSession || widget.service==null) && service.signedIn) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _load();
       });
+    } else if(!service.signedIn && service.store!=null){
+      restoring=true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)_resume();});
     }
+  }
+
+  bool restoring=false,retryRestore=false;
+  void _sessionChanged(){
+    if(!mounted)return;
+    setState((){
+      if(!service.signedIn){bookings=[];queueTotal=null;search.clear();password.clear();}
+    });
+    if(service.signedIn && !busy && !restoring)_load(pageOffset:0);
+  }
+  Future<void> _resume() async {
+    setState((){restoring=true;retryRestore=false;error=null;});
+    try{
+      final ready=await service.restore();
+      if(mounted&&ready)await _load(pageOffset:0);
+    }catch(_){
+      if(mounted)setState((){retryRestore=true;error='Could not reconnect. Check your connection and retry.';});
+    }finally{if(mounted)setState(()=>restoring=false);}
   }
 
   @override
@@ -105,7 +127,8 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
     email.dispose();
     password.dispose();
     search.dispose();
-    if (!widget.borrowSession) service.dispose();
+    service.session.removeListener(_sessionChanged);
+    if (widget.service!=null && !widget.borrowSession) service.dispose();
     super.dispose();
   }
 
@@ -397,9 +420,11 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
               error!,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-          if (!service.signedIn) ...[
+          if(restoring) const LinearProgressIndicator()
+          else if (!service.signedIn) ...[
+            if(retryRestore) OutlinedButton(onPressed:_resume,child:const Text('Retry saved session')),
             const Text(
-              'Sign in to review customer bookings and reported payments. Use your booking administrator account; website editing access is separate. Your password is not saved.',
+              'Bookings and Customer Journey stay signed in together on this device. Signing out ends both. Your password is not saved.',
             ),
             TextField(
               controller: email,

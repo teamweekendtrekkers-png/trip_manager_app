@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'github_service.dart';
 
@@ -6,15 +7,20 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class JourneySessionStore {
   static const _storage = FlutterSecureStorage();
-  static const _key = 'twt_journey_admin_refresh_v1';
+  const JourneySessionStore([this._key='twt_journey_admin_refresh_v1']);
+  final String _key;
   Future<String?> read() => _storage.read(key: _key);
   Future<void> save(String? value) => value == null
       ? _storage.delete(key: _key)
       : _storage.write(key: _key, value: value);
 }
 
-/// Only Customer Journey opts into device persistence.
+/// One owner for the rotating refresh token across booking admin screens.
 class BookingReviewService {
+  static BookingReviewService? _shared;
+  static BookingReviewService shared(GitHubService github) =>
+      _shared ??= BookingReviewService(github, store: const JourneySessionStore());
+  final session = ValueNotifier(false);
   Future<Map<String,dynamic>> convertLead(Map<String,dynamic> lead,num amount,
       String method,String reference,String note) async =>
       await _rpc('twt_convert_lead', {
@@ -78,6 +84,7 @@ class BookingReviewService {
   Future<void> _forget() async {
     _generation++;
     _token = null;
+    session.value=false;
     await store?.save(null);
   }
   final http.Client _client;
@@ -113,6 +120,7 @@ class BookingReviewService {
   }
 
   Future<void> signIn(String email, String password) async {
+    final generation=++_generation;
     await _configure();
     final response = await _client
         .post(
@@ -123,7 +131,7 @@ class BookingReviewService {
         .timeout(const Duration(seconds: 20));
     if (response.statusCode != 200)
       throw StateError('Sign-in failed. Check your administrator account.');
-    await _accept(response);
+    if(generation==_generation) await _accept(response);
   }
 
   Future<void> _accept(http.Response response) async {
@@ -139,7 +147,10 @@ class BookingReviewService {
     }
     final generation = _generation;
     await store?.save(result['refresh_token'] as String?);
-    if (generation == _generation) _token = result['access_token'] as String;
+    if (generation == _generation) {
+      _token = result['access_token'] as String;
+      session.value=true;
+    }
   }
 
   Future<Object?> _rpc(String name, Map<String, dynamic> body, {bool retry = true}) async {
@@ -310,6 +321,7 @@ class BookingReviewService {
   }
 
   void dispose() {
+    _generation++;
     _token = null;
     _client.close();
   }
