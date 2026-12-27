@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.110.0+132': [
+    'Review checkout leads grouped by trip and sort departures in either direction.',
+    'Track Booked, Not booked and Needs follow-up separately from payment verification.',
+  ],
   '1.109.0+131': [
     'Open Checkout Leads in Bookings to review travellers and matching payment reports.',
     'Filter leads, call or open WhatsApp, save private follow-up notes and export to Excel.',

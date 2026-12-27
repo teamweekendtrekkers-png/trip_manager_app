@@ -28,6 +28,13 @@ class FakeLeads extends Fake implements BookingReviewService {
 }
 
 void main() {
+  test('date sort keeps trips together across years', () {
+    final a = {'trip_name': 'A', 'departure_date': '2026-12-31'};
+    final b = {'trip_name': 'A', 'departure_date': '2027-01-01'};
+    expect(leadOrder(a, b, true), lessThan(0));
+    expect(leadOrder(a, b, false), greaterThan(0));
+    expect(leadOrder(a, {'trip_name': 'B'}, false), lessThan(0));
+  });
   test('group export includes both travellers', () async {
     final sheet = x.Excel.decodeBytes(
       leadExcel(await FakeLeads().checkoutLeads()),
@@ -50,16 +57,24 @@ void main() {
       expect(find.text('0 of 1 leads'), findsOneWidget);
       await tester.tap(find.text('Reset filters'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Latest first'));
+      await tester.pumpAndSettle();
+      expect(find.text('Earliest first'), findsOneWidget);
       await tester.tap(find.text('Example · New'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Edit follow-up'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit follow-up'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('New').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Booked').last);
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField), 'Check reference');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(find.text('Staff note · Check reference'), findsOneWidget);
+      expect(find.text('Example · Booked'), findsOneWidget);
     });
   }
 }

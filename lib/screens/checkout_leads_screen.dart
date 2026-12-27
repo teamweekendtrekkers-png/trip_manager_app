@@ -7,7 +7,25 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/booking_review_service.dart';
 
 typedef Lead = Map<String, dynamic>;
-const stages = ['New', 'Contacted', 'Follow up', 'Closed'];
+const stages = [
+  'New',
+  'Contacted',
+  'Needs follow-up',
+  'Booked',
+  'Not booked',
+  'Follow up',
+  'Closed',
+];
+int leadOrder(Lead a, Lead b, bool ascending) {
+  final trip = (a['trip_name'] as String).compareTo(b['trip_name']);
+  if (trip != 0) return trip;
+  final date = (a['departure_date'] ?? '').toString().compareTo(
+    (b['departure_date'] ?? '').toString(),
+  );
+  if (date != 0) return ascending ? date : -date;
+  return (b['created_at'] as String).compareTo(a['created_at']);
+}
+
 String report(Lead r) => r['booking_reference'] == null
     ? 'No matching report'
     : 'Matching report · ' + (r['payment_review_status'] ?? 'Submitted');
@@ -88,6 +106,7 @@ class _Leads extends State<CheckoutLeadsScreen> {
   List<Lead> rows = [];
   final search = TextEditingController();
   final filters = <String, String>{};
+  bool ascending = false;
   bool busy = true, failed = false;
   @override
   void initState() {
@@ -134,10 +153,12 @@ class _Leads extends State<CheckoutLeadsScreen> {
                 isExpanded: true,
                 initialValue: status,
                 decoration: const InputDecoration(
-                  labelText: 'Follow-up status',
+                  labelText: 'Booking outcome / follow-up',
                 ),
                 items: [
-                  for (final s in stages)
+                  for (final s in stages.where(
+                    (v) => !['Follow up', 'Closed'].contains(v) || v == status,
+                  ))
                     DropdownMenuItem(value: s, child: Text(s)),
                 ],
                 onChanged: (s) => status = s!,
@@ -286,7 +307,7 @@ class _Leads extends State<CheckoutLeadsScreen> {
       'Trip': (r) => r['trip_name'],
       'Departure': (r) => r['departure_label'],
       'Payment report': report,
-      'Follow-up': (r) => r['follow_up'],
+      'Outcome': (r) => r['follow_up'],
     };
     final q = search.text.trim().toLowerCase();
     final selected = rows
@@ -303,6 +324,19 @@ class _Leads extends State<CheckoutLeadsScreen> {
               ].join(' ').toLowerCase().contains(q),
         )
         .toList();
+    selected.sort((a, b) => leadOrder(a, b, ascending));
+    final dates = <String, String>{
+      for (final r in rows) r['departure_label']: r['departure_date'] ?? '',
+    };
+    final entries = <Object>[];
+    for (final r in selected) {
+      if (entries.isEmpty ||
+          (entries.last as Lead)['trip_name'] != r['trip_name'] ||
+          (entries.last as Lead)['departure_label'] != r['departure_label']) {
+        entries.add(r['trip_name'] + ' · ' + r['departure_label']);
+      }
+      entries.add(r);
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('Checkout Leads'),
@@ -333,14 +367,27 @@ class _Leads extends State<CheckoutLeadsScreen> {
                 constraints: const BoxConstraints(maxWidth: 940),
                 child: ListView.builder(
                   padding: const EdgeInsets.all(12),
-                  itemCount: selected.length + 1,
+                  itemCount: entries.length + 1,
                   itemBuilder: (_, i) => i > 0
-                      ? card(selected[i - 1])
+                      ? entries[i - 1] is String
+                            ? Padding(
+                                padding: const EdgeInsets.only(
+                                  top: 16,
+                                  bottom: 6,
+                                ),
+                                child: Text(
+                                  entries[i - 1] as String,
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
+                              )
+                            : card(entries[i - 1] as Lead)
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'These contacts reached payment. Matches are estimates within 24 hours. Verify payment in Bookings before requesting money.',
+                              'Grouped by trip and departure. Outcomes are staff notes only. Report matches are estimates within 24 hours. Verify payments in Bookings.',
                             ),
                             const SizedBox(height: 12),
                             TextField(
@@ -366,11 +413,29 @@ class _Leads extends State<CheckoutLeadsScreen> {
                                           value: '',
                                           child: Text('All · ' + k),
                                         ),
-                                        for (final v in ({
-                                          ...rows.map(keys[k]!),
-                                          if (filters.containsKey(k))
-                                            filters[k]!,
-                                        }..remove('')).toList()..sort())
+                                        for (final v
+                                            in ({
+                                              ...rows
+                                                  .where(
+                                                    (r) =>
+                                                        k != 'Departure' ||
+                                                        filters['Trip'] ==
+                                                            null ||
+                                                        r['trip_name'] ==
+                                                            filters['Trip'],
+                                                  )
+                                                  .map(keys[k]!),
+                                              if (filters.containsKey(k))
+                                                filters[k]!,
+                                            }..remove('')).toList()..sort(
+                                              (a, b) => k == 'Departure'
+                                                  ? (ascending ? 1 : -1) *
+                                                        (dates[a] ?? '')
+                                                            .compareTo(
+                                                              dates[b] ?? '',
+                                                            )
+                                                  : a.compareTo(b),
+                                            ))
                                           DropdownMenuItem(
                                             value: v,
                                             child: Text(
@@ -385,6 +450,8 @@ class _Leads extends State<CheckoutLeadsScreen> {
                                         } else {
                                           filters[k] = v!;
                                         }
+                                        if (k == 'Trip')
+                                          filters.remove('Departure');
                                       }),
                                     ),
                                   ),
@@ -399,6 +466,20 @@ class _Leads extends State<CheckoutLeadsScreen> {
                                       ' of ' +
                                       rows.length.toString() +
                                       ' leads',
+                                ),
+                                TextButton.icon(
+                                  onPressed: () =>
+                                      setState(() => ascending = !ascending),
+                                  icon: Icon(
+                                    ascending
+                                        ? Icons.arrow_upward
+                                        : Icons.arrow_downward,
+                                  ),
+                                  label: Text(
+                                    ascending
+                                        ? 'Earliest first'
+                                        : 'Latest first',
+                                  ),
                                 ),
                                 TextButton(
                                   onPressed: () => setState(() {
