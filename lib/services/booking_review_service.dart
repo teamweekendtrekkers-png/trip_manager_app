@@ -17,6 +17,12 @@ class JourneySessionStore {
 
 /// One owner for the rotating refresh token across booking admin screens.
 class BookingReviewService {
+  Future<bool> moveBooking(Map<String,dynamic> booking,String folder) async =>
+      await _rpc('twt_move_booking', {
+        'p_id':booking['id'], 'p_revision':booking['queue_revision'],
+        'p_folder':folder,'p_reviewed_at':booking['payment_reviewed_at'],
+      }) as bool;
+
   static BookingReviewService? _shared;
   static BookingReviewService shared(GitHubService github) =>
       _shared ??= BookingReviewService(github, store: const JourneySessionStore());

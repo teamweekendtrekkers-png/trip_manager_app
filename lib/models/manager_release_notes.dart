@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.115.0+137': [
+    'Move bookings and checkout enquiries into Deleted or Duplicates and restore them later.',
+    'Keep verified payments, seat confirmations and linked lead history intact.',
+  ],
   '1.114.0+136': [
     'Delete checkout enquiries or mark them as duplicates after confirmation.',
     'Restore enquiries from Deleted or Duplicates with their earlier follow-up status.',

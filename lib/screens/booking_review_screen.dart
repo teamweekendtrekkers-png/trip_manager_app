@@ -197,6 +197,32 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
     }
   }
 
+  Future<void> _moveBooking(Map<String,dynamic> booking,String folder)async{
+    final label=switch(folder){'deleted'=>'Delete booking','duplicates'=>'Mark as duplicate',_=>'Restore booking'};
+    final message=switch(folder){
+      'deleted'=>'Move to Deleted? Restore it anytime from that filter.',
+      'duplicates'=>'Move this record to Duplicates? Other bookings stay unchanged.',
+      _=>'Return this booking to the active queue?'
+    };
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text('$label?'),
+      content:SingleChildScrollView(child:Text([booking['booking_reference'],booking['full_name'],booking['trip_name'],booking['departure_label'],'',message,'This changes the queue only. Seats, payment records and checkout leads stay unchanged.'].join('\n'))),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:folder=='deleted'?FilledButton.styleFrom(backgroundColor:Theme.of(ctx).colorScheme.error):null,child:Text(label)),
+      ]));
+    if(ok!=true||!mounted)return;
+    setState(()=>busy=true);
+    try{
+      final saved=await service.moveBooking(booking,folder);
+      if(!mounted)return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(saved? 'Booking moved to $folder':'Booking changed. Check the latest record.')));
+      await _load(pageOffset:0);
+    }catch(_){
+      if(mounted)setState((){error='Could not confirm the move. Refresh before trying again.';busy=false;});
+    }
+  }
+
   Future<void> _signOut() async {
     setState(() {
       busy = true;
@@ -529,7 +555,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                         ? null
                         : (_) {
                             if (filter == option) return;
-                            setState(() => filter = option);
+                            setState(() {filter = option;accountFilter='All accounts';});
                             if (queueTotal != null) _load(pageOffset: 0);
                           },
                   ),
@@ -574,7 +600,9 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
               Builder(
                 builder: (_) {
                   final report = _payment(booking);
+                  final folder=booking['queue_folder']??'active';
                   return Card(
+                    key:booking['id']==null?null:ValueKey(booking['id']),
                     child: ExpansionTile(
                       title: Text(
                         '${booking['booking_reference']} · ${booking['full_name']}',
@@ -591,7 +619,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                               SelectableText(
                                 'Phone: ${booking['phone']}\nEmail: ${booking['email']}\nTravellers: ${booking['travellers']}\nTrip total: ₹${booking['total_amount']}',
                               ),
-                              MessageButton.booking(booking,report),
+                              if(folder=='active') MessageButton.booking(booking,report),
                               if (report != null) ...[
                                 SelectableText(
                                   report['mode']=='manual'?'Manually confirmed · ${report['method']}\nReceived ₹${report['amount']} · Balance ₹${report['balance']}\nReference · ${report['transactionId']}':
@@ -622,7 +650,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                                   Text(
                                     'Review note: ${booking['payment_review_note']}',
                                   ),
-                                if(report['mode']!='manual') Wrap(
+                                if(folder=='active' && report['mode']!='manual') Wrap(
                                   spacing: 8,
                                   children: [
                                     FilledButton(
@@ -646,6 +674,11 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                                   ],
                                 ),
                               ],
+                              if(booking['queue_revision']!=null)Wrap(spacing:8,children:[
+                                if(folder=='active') TextButton.icon(onPressed:busy?null:()=>_moveBooking(booking,'duplicates'),icon:const Icon(Icons.copy_all_outlined),label:const Text('Mark as duplicate')),
+                                if(folder!='active') TextButton.icon(onPressed:busy?null:()=>_moveBooking(booking,'active'),icon:const Icon(Icons.restore),label:const Text('Restore booking')),
+                                if(folder!='deleted') TextButton.icon(onPressed:busy?null:()=>_moveBooking(booking,'deleted'),style:TextButton.styleFrom(foregroundColor:Theme.of(context).colorScheme.error),icon:const Icon(Icons.delete_outline),label:const Text('Delete booking')),
+                              ]),
                             ],
                           ),
                         ),

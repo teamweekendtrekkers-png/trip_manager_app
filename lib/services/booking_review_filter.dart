@@ -2,7 +2,8 @@ import 'dart:convert';
 
 enum BookingReviewFilter {
   all('All'), pending('Pending'), verified('Verified'),
-  rejected('Rejected'), requests('Requests');
+  rejected('Rejected'), requests('Requests'),
+  duplicates('Duplicates'), deleted('Deleted');
   const BookingReviewFilter(this.label);
   final String label;
 }
@@ -19,6 +20,9 @@ Map? bookingPaymentReport(Map booking) {
 }
 
 bool matchesBookingReview(Map booking, BookingReviewFilter filter) {
+  final folder=booking['queue_folder']??'active';
+  if(filter==BookingReviewFilter.duplicates||filter==BookingReviewFilter.deleted)return folder==filter.name;
+  if(folder!='active')return false;
   if (filter == BookingReviewFilter.all) return true;
   final report = bookingPaymentReport(booking);
   if (filter == BookingReviewFilter.requests) return report == null;
