@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:trip_manager_app/services/draft_store.dart';
 import 'dart:typed_data';
@@ -320,6 +321,8 @@ void main() {
     testWidgets(
       'Bookings shares navigation and preserves typed fields at $width',
       (tester) async {
+        // The login form is only shown when no saved administrator session exists.
+        FlutterSecureStorage.setMockInitialValues({});
         await _setSize(tester, Size(width, 900));
         final providers = await _providers();
         await tester.pumpWidget(_app(providers, home: true));
