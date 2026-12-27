@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.112.0+134': [
+    'Verify a full payment or advance and turn a checkout lead into a confirmed booking.',
+    'Track converted leads, payment methods and remaining balances.',
+  ],
   '1.111.0+133': [
     'Filter checkout leads by outcome in one tap and see counts for the selected trip and date.',
     'See group size and quoted total before opening traveller details.',

@@ -5,6 +5,22 @@ import 'package:trip_manager_app/services/booking_review_service.dart';
 import 'package:excel/excel.dart' as x;
 
 class FakeLeads extends Fake implements BookingReviewService {
+  bool converted = false;
+  @override
+  Future<Lead> convertLead(
+    Lead lead,
+    num amount,
+    String method,
+    String reference,
+    String note,
+  ) async {
+    expect(amount, 3000);
+    expect(method, 'Cash');
+    expect(reference, '');
+    converted = true;
+    return {'created': true, 'reference': 'TEST-01'};
+  }
+
   @override
   Future<List<Lead>> checkoutLeads() async => [
     {
@@ -16,7 +32,9 @@ class FakeLeads extends Fake implements BookingReviewService {
       'phone': '0000000000',
       'telegram_status': 'sent',
       'staff_note': '',
-      'follow_up': 'New',
+      'total_amount': '7000',
+      'follow_up': converted ? 'Converted' : 'New',
+      if (converted) 'booking_reference': 'TEST-01',
       'traveller_details': [
         {'name': 'A'},
         {'name': 'B', 'pickup': 'Stop B'},
@@ -28,6 +46,39 @@ class FakeLeads extends Fake implements BookingReviewService {
 }
 
 void main() {
+  testWidgets('cash advance is confirmed once and becomes read only', (
+    t,
+  ) async {
+    final service = FakeLeads();
+    await t.pumpWidget(
+      MaterialApp(home: CheckoutLeadsScreen(service: service)),
+    );
+    await t.pumpAndSettle();
+    Future<void> tap(String text) async {
+      final f = find.text(text).last;
+      await t.ensureVisible(f);
+      await t.pumpAndSettle();
+      await t.tap(f);
+      await t.pumpAndSettle();
+    }
+
+    await tap('Example · New');
+    await tap('Verify payment & create booking');
+    await tap('Full payment');
+    await tap('Advance');
+    await t.enterText(find.byType(TextFormField).first, '3000');
+    await t.pumpAndSettle();
+    expect(find.text('Balance due · ₹4000.00'), findsOneWidget);
+    await tap('UPI');
+    await tap('Cash');
+    await tap('I verified the payment and can confirm these seats.');
+    await tap('Confirm & create booking');
+    expect(service.converted, true);
+    expect(find.text('Converted (1)'), findsOneWidget);
+    await tap('Converted (1)');
+    expect(find.text('Example · Converted'), findsOneWidget);
+    expect(find.text('Verify payment & create booking'), findsNothing);
+  });
   test('date sort keeps trips together across years', () {
     final a = {'trip_name': 'A', 'departure_date': '2026-12-31'};
     final b = {'trip_name': 'A', 'departure_date': '2027-01-01'};

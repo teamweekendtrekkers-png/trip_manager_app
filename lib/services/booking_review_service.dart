@@ -15,6 +15,13 @@ class JourneySessionStore {
 
 /// Only Customer Journey opts into device persistence.
 class BookingReviewService {
+  Future<Map<String,dynamic>> convertLead(Map<String,dynamic> lead,num amount,
+      String method,String reference,String note) async =>
+      await _rpc('twt_convert_lead', {
+        'p_id':lead['lead_id'],'p_revision':lead['revision'],
+        'p_amount':amount,'p_method':method,'p_reference':reference,'p_note':note,
+      }) as Map<String,dynamic>;
+
   Future<List<Map<String, dynamic>>> checkoutLeads() async {
     final rows = <Map<String, dynamic>>[];
     while (true) {

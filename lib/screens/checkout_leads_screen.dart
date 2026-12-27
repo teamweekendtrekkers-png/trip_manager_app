@@ -12,6 +12,7 @@ const stages = [
   'Contacted',
   'Needs follow-up',
   'Booked',
+  'Converted',
   'Not booked',
   'Follow up',
   'Closed',
@@ -157,7 +158,9 @@ class _Leads extends State<CheckoutLeadsScreen> {
                 ),
                 items: [
                   for (final s in stages.where(
-                    (v) => !['Follow up', 'Closed'].contains(v) || v == status,
+                    (v) =>
+                        v != 'Converted' &&
+                        (!['Follow up', 'Closed'].contains(v) || v == status),
                   ))
                     DropdownMenuItem(value: s, child: Text(s)),
                 ],
@@ -238,6 +241,185 @@ class _Leads extends State<CheckoutLeadsScreen> {
     tell('Could not open the link. Copy the phone number instead.');
   }
 
+  Future<void> convert(Lead r) async {
+    final total = num.tryParse(r['total_amount'].toString());
+    if (total == null || total <= 0) {
+      tell('Check the group quote before converting.');
+      return;
+    }
+    String method = 'UPI', reference = '', note = '', amount = total.toString();
+    bool full = true, checked = false;
+    final key = GlobalKey<FormState>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, change) {
+          final paid = num.tryParse(amount) ?? 0;
+          return AlertDialog(
+            title: const Text('Verify payment & create booking'),
+            content: SingleChildScrollView(
+              child: Form(
+                key: key,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      [
+                        r['full_name'],
+                        r['trip_name'],
+                        r['departure_label'],
+                        'Group total · ₹' + total.toString(),
+                      ].join('\n'),
+                    ),
+                    DropdownButtonFormField<bool>(
+                      initialValue: true,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Payment type',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: true,
+                          child: Text('Full payment'),
+                        ),
+                        DropdownMenuItem(value: false, child: Text('Advance')),
+                      ],
+                      onChanged: (v) => change(() {
+                        full = v!;
+                        amount = full ? total.toString() : '';
+                        checked = false;
+                      }),
+                    ),
+                    TextFormField(
+                      key: ValueKey(full),
+                      initialValue: amount,
+                      readOnly: full,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Amount received (₹)',
+                      ),
+                      onChanged: (v) => change(() {
+                        amount = v.trim();
+                        checked = false;
+                      }),
+                      validator: (_) =>
+                          !RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(amount) ||
+                              paid <= 0 ||
+                              paid > total ||
+                              (!full && paid >= total)
+                          ? 'Enter a positive advance below the total'
+                          : null,
+                    ),
+                    Text(
+                      'Balance due · ₹' +
+                          (total - paid).clamp(0, total).toStringAsFixed(2),
+                    ),
+                    DropdownButtonFormField<String>(
+                      initialValue: method,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Payment method',
+                      ),
+                      items: [
+                        for (final m in ['UPI', 'Cash', 'Bank transfer'])
+                          DropdownMenuItem(value: m, child: Text(m)),
+                      ],
+                      onChanged: (v) => change(() {
+                        method = v!;
+                        checked = false;
+                      }),
+                    ),
+                    TextFormField(
+                      decoration: InputDecoration(
+                        labelText: method == 'Cash'
+                            ? 'Receipt ID (optional)'
+                            : 'Transaction ID',
+                      ),
+                      onChanged: (v) => change(() {
+                        reference = v.trim();
+                        checked = false;
+                      }),
+                      validator: (_) =>
+                          reference.isEmpty && method == 'Cash' ||
+                              RegExp(
+                                r'^[a-zA-Z0-9/-]{1,64}$',
+                              ).hasMatch(reference)
+                          ? null
+                          : 'Enter a valid transaction ID',
+                    ),
+                    TextFormField(
+                      maxLength: 500,
+                      decoration: const InputDecoration(
+                        labelText: 'Remarks (optional)',
+                      ),
+                      onChanged: (v) => note = v,
+                    ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: checked,
+                      onChanged: (v) => change(() => checked = v!),
+                      title: const Text(
+                        'I verified the payment and can confirm these seats.',
+                      ),
+                    ),
+                    const Text(
+                      'Creates a confirmed booking. No customer notification will be sent.',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: checked
+                    ? () {
+                        if (key.currentState!.validate())
+                          Navigator.pop(ctx, true);
+                      }
+                    : null,
+                child: const Text('Confirm & create booking'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => busy = true);
+    try {
+      final result = await widget.service.convertLead(
+        r,
+        num.parse(amount),
+        method,
+        reference,
+        note,
+      );
+      if (!mounted) return;
+      tell(
+        result['duplicate'] == true
+            ? 'Possible duplicate. Check Bookings for this group or transaction.'
+            : (result['created'] == true
+                      ? 'Booking confirmed · '
+                      : 'Already converted · ') +
+                  result['reference'],
+      );
+      await load();
+    } catch (_) {
+      tell(
+        'Could not confirm the result. Refresh and check Bookings before retrying.',
+      );
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Widget card(Lead r) {
     final digits = r['phone'].toString().replaceAll(RegExp('[^0-9]'), '');
     final number = digits.length == 10 ? '91' + digits : digits;
@@ -292,10 +474,19 @@ class _Leads extends State<CheckoutLeadsScreen> {
                 onPressed: () => open(Uri.https('wa.me', '/' + number)),
                 child: const Text('WhatsApp'),
               ),
-              FilledButton.tonal(
-                onPressed: () => edit(r),
-                child: const Text('Edit follow-up'),
-              ),
+              if (r['follow_up'] != 'Converted')
+                FilledButton.tonal(
+                  onPressed: () => edit(r),
+                  child: const Text('Edit follow-up'),
+                ),
+              if (r['follow_up'] != 'Converted' &&
+                  r['booking_reference'] == null)
+                FilledButton(
+                  onPressed: () => convert(r),
+                  child: const Text('Verify payment & create booking'),
+                ),
+              if (r['booking_reference'] != null)
+                SelectableText('Open Bookings · ' + r['booking_reference']),
             ],
           ),
         ],

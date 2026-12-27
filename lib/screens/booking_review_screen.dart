@@ -47,7 +47,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
   bool allPages=false;
   String accountFilter='All accounts';
   String _account(Map b)=>switch(_payment(b)?['accountId']){
-    'primary'=>'Primary','backup'=>'Backup',_=>'Unassigned',
+    'primary'=>'Primary','backup'=>'Backup',_=>_payment(b)?['mode']=='manual'?_payment(b)!['method'] as String:'Unassigned',
   };
   Widget _accountSummary(){
     final totals=<String,num>{};
@@ -59,7 +59,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
     }
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Include all booking pages'),subtitle:const Text('Apply account filters and totals to all matching bookings'),value:allPages,onChanged:busy?null:(v)=>_load(pageOffset:0,includeAll:v)),
-      Wrap(spacing:6,children:[for(final label in ['All accounts','Primary','Backup','Unassigned'])
+      Wrap(spacing:6,children:[for(final label in ['All accounts','Primary','Backup','Unassigned',...['UPI','Cash','Bank transfer'].where((m)=>bookings.any((b)=>_account(b)==m)||accountFilter==m)])
         ChoiceChip(label:Text(label),selected:accountFilter==label,onSelected:(_)=>setState(()=>accountFilter=label))]),
       Text('Verified ${allPages?'across matching bookings':'on this page'} · ${totals.isEmpty?"₹0":totals.entries.map((e)=>"${e.key} ₹${e.value.toStringAsFixed(2)}").join(" · ")}'),
     ]);
@@ -458,9 +458,9 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
               OutlinedButton.icon(
                 icon: const Icon(Icons.contacts_outlined),
                 label: const Text('Checkout Leads'),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                onPressed: () async {await Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => CheckoutLeadsScreen(service: service),
-                )),
+                ));if(mounted&&service.signedIn)await _load(pageOffset:0);},
               ),
             ]),
             const SizedBox(height: 12),
@@ -569,6 +569,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                               MessageButton.booking(booking,report),
                               if (report != null) ...[
                                 SelectableText(
+                                  report['mode']=='manual'?'Manually confirmed · ${report['method']}\nReceived ₹${report['amount']} · Balance ₹${report['balance']}\nReference · ${report['transactionId']}':
                                   'Reported account: ${_account(booking)}\nAmount reported: ₹${report['amount']}\nTransaction ID: ${report['transactionId']}\n${report['type'] == 'half' ? '50% advance' : 'Full payment'}',
                                 ),
                                 if (booking['traveller_details']
@@ -596,7 +597,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                                   Text(
                                     'Review note: ${booking['payment_review_note']}',
                                   ),
-                                Wrap(
+                                if(report['mode']!='manual') Wrap(
                                   spacing: 8,
                                   children: [
                                     FilledButton(
