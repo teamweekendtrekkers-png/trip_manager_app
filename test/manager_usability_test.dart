@@ -102,15 +102,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 of 50 bookings on this page'), findsOneWidget);
     expect(service.offsets, [0]);
-    await tester.scrollUntilVisible(find.text('Next'), 150,
+    await tester.scrollUntilVisible(find.text('Next').hitTestable(), 150,
         scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'Next')).onPressed, isNotNull);
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(service.offsets, [0, 50]);
     expect(find.text('Page 2'), findsOneWidget);
-    await tester.scrollUntilVisible(find.byKey(const Key('clear-booking-filters')), -150,
+    await tester.scrollUntilVisible(find.byKey(const Key('clear-booking-filters')).hitTestable(), -150,
         scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('clear-booking-filters')));
     await tester.pumpAndSettle();
     expect(service.offsets, [0, 50, 0]);
