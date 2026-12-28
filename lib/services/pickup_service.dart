@@ -184,11 +184,19 @@ class PickupService {
     return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
   }
 
+  final _idUploads=<String,bool>{};
+  bool idUploads(String slug)=>_idUploads[slug]??false;
+  Future<void> setIdUploads(String slug,bool enabled)async{
+    await _writeCheckIn(slug,null,{'allow_id_upload':enabled},departureEdit:true);
+    _idUploads[slug]=enabled;
+  }
   Future<List<PickupDeparture>> departures() async {
     final rows = await _rows('pickup_departures', {
-      'select': 'slug,title,departure_date,open',
+      'select': 'slug,title,departure_date,open,allow_id_upload',
       'order': 'departure_date.desc,slug.asc',
     });
+    _idUploads.clear();
+    for(final row in rows){_idUploads[row['slug'] as String]=row['allow_id_upload']==true;}
     return [
       for (final row in rows)
         (

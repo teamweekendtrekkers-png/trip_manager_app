@@ -159,6 +159,7 @@ void main() {
       await expectLater(service.checkIns('closed-trip'), throwsStateError);
       await service.signIn('organizer@example.test', 'fixture-password');
       expect((await service.departures()).single.open, isFalse);
+      expect(service.idUploads('closed-trip'),isFalse);
       expect((await service.checkIns('closed-trip')).single['party_size'], 3);
       await service.saveCheckIn(
         'closed-trip',

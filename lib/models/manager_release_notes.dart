@@ -1,4 +1,8 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.116.0+138': [
+    'Enable optional government ID photos separately for each departure in Pickup check-ins.',
+    'Uploads are off by default. View photos on the organizer or assigned captain web roster.',
+  ],
   '1.115.0+137': [
     'Move bookings and checkout enquiries into Deleted or Duplicates and restore them later.',
     'Keep verified payments, seat confirmations and linked lead history intact.',

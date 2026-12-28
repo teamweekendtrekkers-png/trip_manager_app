@@ -844,6 +844,17 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                             _run(_loadList);
                           },
                   ),
+                if(selected!=null)
+                  SwitchListTile.adaptive(
+                    contentPadding:EdgeInsets.zero,
+                    title:const Text('Allow government ID uploads'),
+                    subtitle:const Text('Optional per traveller after check-in. Organizers and the assigned captain can view photos online. Deleted 30 days after departure. Switching off stops new uploads.'),
+                    value:service.idUploads(selected!),
+                    onChanged:busy?null:(enabled){
+                      final slug=selected!;
+                      _run(()=>service.setIdUploads(slug,enabled));
+                    },
+                  ),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
