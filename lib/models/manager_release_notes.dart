@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.117.0+139': [
+    'Load the January Varkala sunset banner in Festival campaign. It stays off until you enable and publish it.',
+  ],
   '1.116.0+138': [
     'Enable optional government ID photos separately for each departure in Pickup check-ins.',
     'Uploads are off by default. View photos on the organizer or assigned captain web roster.',

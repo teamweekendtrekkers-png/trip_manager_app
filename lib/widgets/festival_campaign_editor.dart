@@ -1,5 +1,86 @@
 import 'package:flutter/material.dart';
 
+class VarkalaCampaignPreset extends StatelessWidget {
+  const VarkalaCampaignPreset({super.key, required this.onLoad});
+  final ValueChanged<Map<String, dynamic>> onLoad;
+
+  static const campaign = <String, dynamic>{
+    'enabled': false,
+    'id': 'varkala-january-2027',
+    'festival': 'KERALA · 13–16 JAN 2027',
+    'title': 'Escape to Varkala',
+    'description': 'Fort Kochi · Alleppey backwaters · Varkala cliffs',
+    'offer': 'Bengaluru pickup · 13 Jan, 8:50 pm',
+    'image': 'images/gallery/varkala-kochi-christmas/img_1771676347433.webp',
+    'imageAlt': 'Sunset over the Kerala coast with birds above the waves',
+    'startsAt': '2027-01-01T00:00:00+05:30',
+    'endsAt': '2027-01-13T20:50:00+05:30',
+    'countdownAt': '2027-01-13T20:50:00+05:30',
+    'countdownLabel': 'First pickup in',
+    'showCountdown': true,
+    'animation': 'sparkles',
+    'buttonLabel': 'Explore the trip →',
+    'buttonUrl': 'trips/varkala-kochi-christmas/',
+    'delaySeconds': 4,
+    'mobileImage': '',
+    'imagePosition': 'center',
+    'mobileImagePosition': 'center',
+    'conditions': '',
+    'priceLabel': '',
+    'frequency': 'session',
+  };
+
+  Future<void> _load(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Load the Varkala banner?'),
+        content: const Text(
+          'This replaces the festival section of your draft. The new banner starts switched off. Your live homepage stays the same until you publish.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Load draft'),
+          ),
+        ],
+      ),
+    );
+    if (context.mounted && confirmed == true) {
+      onLoad(Map<String, dynamic>.from(campaign));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Varkala · 13–16 Jan 2027',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const Text(
+            'Sunset banner with a countdown to the first pickup. Off by default.',
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => _load(context),
+            icon: const Icon(Icons.waves),
+            label: const Text('Load Varkala'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// Edits only the local homepage draft; publishing uses the existing review flow.
 class FestivalCampaignEditor extends StatelessWidget {
   const FestivalCampaignEditor({

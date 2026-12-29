@@ -1275,6 +1275,19 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                             setState(() => _draft!['storyHighlights'] = value),
                       ),
                     if (_group == 'Festival campaign') ...[
+                      if ((_draft!['festival'] as Map)['id'] !=
+                          VarkalaCampaignPreset.campaign['id'])
+                        VarkalaCampaignPreset(
+                          onLoad: (value) => setState(() {
+                            _draft!['festival'] = value;
+                            _sectionsRevision++;
+                          }),
+                        )
+                      else
+                        const Text(
+                          'Varkala sunset theme · Keep the campaign ID for this design. '
+                          'Enable the pop-up and publish when ready.',
+                        ),
                       FestivalCampaignEditor(
                         key: ValueKey('festival-$_sectionsRevision'),
                         value: Map<String, dynamic>.from(
