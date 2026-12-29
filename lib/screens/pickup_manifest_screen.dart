@@ -96,6 +96,60 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
     super.dispose();
   }
 
+  Future<void> _editItinerary(String slug) async {
+    var value = service.itinerary(slug);
+    var custom = value.isNotEmpty;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(builder: (context, update) {
+        final raw = value.trim();
+        final uri = Uri.tryParse(raw);
+        final valid = uri != null && ['https', 'http'].contains(uri.scheme) &&
+            uri.host.isNotEmpty && uri.userInfo.isEmpty && !uri.authority.contains('@') &&
+            raw.length <= 2048 && !RegExp(r'[\s\\]').hasMatch(raw);
+        return AlertDialog(
+          title: const Text('Itinerary link'),
+          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('Automatic')),
+                ButtonSegment(value: true, label: Text('Custom link')),
+              ],
+              selected: {custom},
+              onSelectionChanged: (choice) => update(() => custom = choice.first),
+            ),
+            const SizedBox(height: 16),
+            if (custom)
+              TextFormField(
+                initialValue: value,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                decoration: InputDecoration(
+                  labelText: 'Public itinerary URL',
+                  hintText: 'https://…',
+                  errorText: raw.isEmpty || valid ? null : 'Use a full HTTP or HTTPS link',
+                  helperText: 'Visible to travellers. Use a shareable link.',
+                  helperMaxLines: 3,
+                ),
+                onChanged: (text) => update(() => value = text),
+              )
+            else
+              const Text('Use the matching website trip page. If there is no unique match, travellers can browse all trips.'),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: custom && !valid ? null : () => Navigator.pop(dialog, custom ? raw : ''),
+              child: const Text('Save link'),
+            ),
+          ],
+        );
+      }),
+    );
+    if (result == null || !mounted || selected != slug) return;
+    await _run(() => service.setItinerary(slug, result));
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     if (busy) return;
     setState(() {
@@ -868,6 +922,17 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                           },
                   ),
                 if(selected!=null)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.link),
+                    title: const Text('Itinerary link'),
+                    subtitle: Text(service.itinerary(selected!).isEmpty
+                        ? 'Automatic · Match trip name'
+                        : service.itinerary(selected!), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: busy ? null : () => _editItinerary(selected!),
+                  ),
+                if (selected != null)
                   SwitchListTile.adaptive(
                     contentPadding:EdgeInsets.zero,
                     title:const Text('Allow government ID uploads'),

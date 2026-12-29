@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.121.0+143': [
+    'Choose automatic trip matching or paste a custom itinerary link for each departure in Pickup check-ins.',
+  ],
   '1.120.0+142': [
     'Schedule a trip banner to start when the current campaign ends.',
   ],
