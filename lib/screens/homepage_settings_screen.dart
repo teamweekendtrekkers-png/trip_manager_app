@@ -1290,6 +1290,7 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                         ),
                       FestivalCampaignEditor(
                         key: ValueKey('festival-$_sectionsRevision'),
+                        trips: _trips,
                         value: Map<String, dynamic>.from(
                           _draft!['festival'] as Map,
                         ),
@@ -1345,7 +1346,7 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                                         ),
                                         Text(f['festival'] as String),
                                         Text(
-                                          f['title'] as String,
+                                          festivalHeadline(f, _trips),
                                           style: Theme.of(
                                             context,
                                           ).textTheme.headlineMedium,

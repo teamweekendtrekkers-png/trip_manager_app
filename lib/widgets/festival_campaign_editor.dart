@@ -1,5 +1,29 @@
 import 'package:flutter/material.dart';
 
+/// Match the website's linked-trip headline, including previously shared slugs.
+String festivalHeadline(Map campaign, List<Map<String, dynamic>> trips) {
+  final manual = (campaign['title'] as String? ?? '').trim();
+  if (campaign['id'] != VarkalaCampaignPreset.campaign['id'] &&
+      manual.isNotEmpty) {
+    return manual;
+  }
+  final path = Uri.tryParse(
+    campaign['buttonUrl'] as String? ?? '',
+  )?.pathSegments.where((part) => part.isNotEmpty).toList();
+  if (path != null && path.length == 2 && path.first == 'trips') {
+    for (final trip in trips) {
+      if (trip['publicSlug'] == path.last ||
+          trip['id'] == path.last ||
+          (trip['previousSlugs'] is List &&
+              (trip['previousSlugs'] as List).contains(path.last))) {
+        final name = (trip['title'] ?? trip['name'] ?? '').toString().trim();
+        if (name.isNotEmpty) return name;
+      }
+    }
+  }
+  return 'Link a trip to show its name';
+}
+
 class VarkalaCampaignPreset extends StatelessWidget {
   const VarkalaCampaignPreset({super.key, required this.onLoad});
   final ValueChanged<Map<String, dynamic>> onLoad;
@@ -8,7 +32,7 @@ class VarkalaCampaignPreset extends StatelessWidget {
     'enabled': false,
     'id': 'varkala-january-2027',
     'festival': 'KERALA · 13–16 JAN 2027',
-    'title': 'Escape to Varkala',
+    'title': '',
     'description': 'Fort Kochi · Alleppey backwaters · Varkala cliffs',
     'offer': 'Bengaluru pickup · 13 Jan, 8:50 pm',
     'image': 'images/gallery/varkala-kochi-christmas/img_1771676347433.webp',
@@ -85,10 +109,12 @@ class VarkalaCampaignPreset extends StatelessWidget {
 class FestivalCampaignEditor extends StatelessWidget {
   const FestivalCampaignEditor({
     super.key,
+    this.trips = const [],
     required this.value,
     required this.onChanged,
     required this.choosePhoto,
   });
+  final List<Map<String, dynamic>> trips;
   final Map<String, dynamic> value;
   final ValueChanged<Map<String, dynamic>> onChanged;
   final Future<String?> Function() choosePhoto;
@@ -127,7 +153,18 @@ class FestivalCampaignEditor extends StatelessWidget {
       ),
       field('id', 'Campaign ID (change for a new festival)'),
       field('festival', 'Festival name'),
-      field('title', 'Headline'),
+      if (value['id'] == VarkalaCampaignPreset.campaign['id'])
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(festivalHeadline(value, trips)),
+          subtitle: const Text(
+            'The banner uses the linked trip name. Publish trip edits to update it automatically.',
+          ),
+        )
+      else ...[
+        field('title', 'Headline'),
+        const Text('Leave blank to use the name from a direct trip link.'),
+      ],
       field('description', 'Message', lines: 3),
       field('offer', 'Approved offer / benefit and conditions', lines: 2),
       OutlinedButton.icon(

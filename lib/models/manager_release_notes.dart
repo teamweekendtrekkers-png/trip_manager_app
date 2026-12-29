@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.118.0+140': [
+    'The Varkala banner follows the linked trip name. Other banners can use a blank headline to do the same.',
+  ],
   '1.117.0+139': [
     'Load the January Varkala sunset banner in Festival campaign. It stays off until you enable and publish it.',
   ],

@@ -5,6 +5,23 @@ import 'package:trip_manager_app/models/homepage_config.dart';
 import 'package:trip_manager_app/widgets/festival_campaign_editor.dart';
 
 void main() {
+  test(
+    'preview follows trip renames while custom festival headlines stay intact',
+    () {
+      final campaign = {
+        ...VarkalaCampaignPreset.campaign,
+        'buttonUrl': 'trips/original/',
+      };
+      final trip = <String, dynamic>{'id': 'original', 'title': 'Old title'};
+      expect(festivalHeadline(campaign, [trip]), 'Old title');
+      trip['title'] = 'Kerala in January';
+      expect(festivalHeadline(campaign, [trip]), 'Kerala in January');
+      campaign['id'] = 'other';
+      expect(festivalHeadline(campaign, [trip]), 'Kerala in January');
+      campaign['title'] = 'New Year';
+      expect(festivalHeadline(campaign, [trip]), 'New Year');
+    },
+  );
   testWidgets('Varkala requires confirmation and loads as a disabled draft', (
     tester,
   ) async {
