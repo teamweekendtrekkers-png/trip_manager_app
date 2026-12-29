@@ -35,6 +35,59 @@ class DeviceCoverEditor extends StatefulWidget {
   final String Function(String) imageUrl;
   final void Function(String, String?) onChanged;
 
+  static Future<Uint8List> cropPhoto(
+    Uint8List bytes,
+    int width,
+    int height,
+    Alignment alignment,
+    double zoom,
+  ) async {
+    final codec = await ui.instantiateImageCodec(bytes);
+    try {
+      final frame = await codec.getNextFrame();
+      final original = frame.image;
+      try {
+        final originalSize = Size(
+          original.width.toDouble(),
+          original.height.toDouble(),
+        );
+        final target = Size(width.toDouble(), height.toDouble());
+        final fit = applyBoxFit(BoxFit.cover, originalSize, target);
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        canvas.drawImageRect(
+          original,
+          alignment.inscribe(fit.source / zoom, Offset.zero & originalSize),
+          Offset.zero & target,
+          Paint()..filterQuality = FilterQuality.high,
+        );
+        final picture = recorder.endRecording();
+        try {
+          final output = await picture.toImage(width, height);
+          try {
+            final data = await output.toByteData(
+              format: ui.ImageByteFormat.png,
+            );
+            if (data == null)
+              throw StateError('The crop could not be encoded.');
+            return data.buffer.asUint8List(
+              data.offsetInBytes,
+              data.lengthInBytes,
+            );
+          } finally {
+            output.dispose();
+          }
+        } finally {
+          picture.dispose();
+        }
+      } finally {
+        original.dispose();
+      }
+    } finally {
+      codec.dispose();
+    }
+  }
+
   @override
   State<DeviceCoverEditor> createState() => _DeviceCoverEditorState();
 }
@@ -114,7 +167,7 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
           ratio: width / height,
           target: '${dimensions.$1} · $width × $height px',
           save: (alignment, zoom) async {
-            final cropped = await _crop(bytes, width, height, alignment, zoom);
+            final cropped = await DeviceCoverEditor.cropPhoto(bytes, width, height, alignment, zoom);
             if (!mounted) throw StateError('Reopen this editor and try again.');
             final current = context.read<SettingsProvider>().settings;
             if (current.repositoryOwner != settings.repositoryOwner ||
@@ -198,59 +251,6 @@ class _DeviceCoverEditorState extends State<DeviceCoverEditor> {
       throw StateError('The default photo could not be loaded.');
     }
     return response.bodyBytes;
-  }
-
-  Future<Uint8List> _crop(
-    Uint8List bytes,
-    int width,
-    int height,
-    Alignment alignment,
-    double zoom,
-  ) async {
-    final codec = await ui.instantiateImageCodec(bytes);
-    try {
-      final frame = await codec.getNextFrame();
-      final original = frame.image;
-      try {
-        final originalSize = Size(
-          original.width.toDouble(),
-          original.height.toDouble(),
-        );
-        final target = Size(width.toDouble(), height.toDouble());
-        final fit = applyBoxFit(BoxFit.cover, originalSize, target);
-        final recorder = ui.PictureRecorder();
-        final canvas = Canvas(recorder);
-        canvas.drawImageRect(
-          original,
-          alignment.inscribe(fit.source / zoom, Offset.zero & originalSize),
-          Offset.zero & target,
-          Paint()..filterQuality = FilterQuality.high,
-        );
-        final picture = recorder.endRecording();
-        try {
-          final output = await picture.toImage(width, height);
-          try {
-            final data = await output.toByteData(
-              format: ui.ImageByteFormat.png,
-            );
-            if (data == null)
-              throw StateError('The crop could not be encoded.');
-            return data.buffer.asUint8List(
-              data.offsetInBytes,
-              data.lengthInBytes,
-            );
-          } finally {
-            output.dispose();
-          }
-        } finally {
-          picture.dispose();
-        }
-      } finally {
-        original.dispose();
-      }
-    } finally {
-      codec.dispose();
-    }
   }
 
   Widget preview(String label, String path, double ratio, Object? focus) =>
