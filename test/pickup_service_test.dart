@@ -48,6 +48,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('2 departures'), findsOneWidget);
+    expect(find.text('Men 1 · Women 1 · Not provided 2'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Second fixture');
     await tester.pumpAndSettle();
     expect(find.descendant(of:find.byType(ExpansionTile), matching:find.textContaining('Closed trek')), findsOneWidget);
@@ -71,6 +72,7 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(find.text('3 travellers checked in'), findsOneWidget);
+    expect(find.text('Men 1 · Women 1 · Not provided 1'), findsOneWidget);
     expect(find.text('Fixture traveller · 3 travelling'), findsOneWidget);
     expect(find.text('9000000001'), findsOneWidget);
     expect(find.text('Second fixture traveller'), findsOneWidget);
@@ -145,6 +147,7 @@ void main() {
               {'code': 'fixture-code'},
             ]);
           }
+          expect(request.url.queryParameters['select'], contains('traveller_genders'));
           expect(request.url.queryParameters['updated_at'], 'not.is.null');
           return reply([
             {
@@ -227,6 +230,7 @@ class _FixturePickupService extends PickupService {
         'lead_name': 'Fixture traveller',
         'phone': '9000000001',
         'passenger_names': ['Second fixture traveller'],
+        'traveller_genders': ['woman', 'man'],
         'party_size': 3,
         'boarded_count': boarding,
         'stop': 'fixture',

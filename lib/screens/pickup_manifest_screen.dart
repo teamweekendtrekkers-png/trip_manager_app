@@ -569,6 +569,28 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
     });
   }
 
+  Widget _genderTotals(Iterable<Map<String, dynamic>> parties) {
+    final counts = {'man': 0, 'woman': 0, 'non-binary': 0, 'missing': 0};
+    for (final row in parties) {
+      final values = row['traveller_genders'] as List? ?? const [];
+      final size = (row['party_size'] as num?)?.toInt() ?? 0;
+      for (var i = 0; i < size; i++) {
+        final value = i < values.length ? values[i] : null;
+        final key = counts.containsKey(value) ? value as String : 'missing';
+        counts[key] = counts[key]! + 1;
+      }
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Text([
+        'Men ${counts['man']}',
+        'Women ${counts['woman']}',
+        if (counts['non-binary']! > 0) 'Non-binary ${counts['non-binary']}',
+        if (counts['missing']! > 0) 'Not provided ${counts['missing']}',
+      ].join(' · ')),
+    );
+  }
+
   int _total(Iterable<Map<String, dynamic>> parties) => parties.fold(
     0,
     (sum, row) => sum + ((row['party_size'] as num?)?.toInt() ?? 0),
@@ -748,6 +770,7 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                 ),
                 if (!busy && visibleRows.isEmpty && error == null)
                   const Text('No matching check-ins'),
+                if (visibleRows.isNotEmpty) _genderTotals(visibleRows),
                 if(widget.history && visibleRows.isNotEmpty)
                   Card(child:ExpansionTile(title:const Text('Departure totals & boarding'),initiallyExpanded:true,children:[
                   for(final slug in visibleRows.map((r)=>r['departure']).toSet())
@@ -996,6 +1019,7 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                           : '${rows.length} parties',
                     ),
                   ),
+                if (rows.isNotEmpty) _genderTotals(rows),
                 if (rows.isNotEmpty)
                   OutlinedButton.icon(
                     icon: const Icon(Icons.copy_outlined),

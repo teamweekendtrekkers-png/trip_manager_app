@@ -221,7 +221,7 @@ class PickupService {
     for (var offset = 0; ; offset += pageSize) {
       final page = await _rows('pickup_checkins', {
         'select':
-            'code,lead_name,phone,party_size,stop,passenger_names,reported_paid_paise,reported_balance_paise,balance_method,captain_balance_paise,captain_room,captain_request,boarded_count',
+            'code,lead_name,phone,party_size,stop,passenger_names,traveller_genders,reported_paid_paise,reported_balance_paise,balance_method,captain_balance_paise,captain_room,captain_request,boarded_count',
         'departure': 'eq.$slug',
         'updated_at': 'not.is.null',
         'order': 'code',
