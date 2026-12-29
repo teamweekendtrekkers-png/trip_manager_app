@@ -10,6 +10,15 @@ import 'booking_review_screen.dart';
 import 'departure_management_screen.dart';
 import '../services/booking_review_service.dart';
 
+String? historicalAvailabilityNote(DateTime firstDay, int affectedSessions) {
+  // The trip initialization fix shipped partway through 18 December (IST).
+  if (affectedSessions <= 0 ||
+      DateTime(firstDay.year, firstDay.month, firstDay.day)
+          .isAfter(DateTime(2026, 12, 18))) return null;
+  return 'Through 18 Dec 2026, some visits were counted before dates finished '
+      'loading. The number of visits with no bookable dates may be too high.';
+}
+
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key, this.service, this.catalogue = const []});
   final BookingReviewService? service;
@@ -1368,6 +1377,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         Text(
                           "${demand['no_departure']} sessions viewed trips with no bookable dates.",
                         ),
+                        if (historicalAvailabilityNote(period.start, number(demand['no_departure'])) case final String note)
+                          Text(note),
                         for (final row in rows('searched_dates'))
                           Text(
                             "${row['day']} · ${row['sessions']} sessions looked for this departure",

@@ -48,6 +48,11 @@ class FakeAnalytics extends BookingReviewService {
 }
 
 void main() {
+  test('availability caveat covers the rollout day and only nonzero reports', () {
+    expect(historicalAvailabilityNote(DateTime(2026, 12, 18), 1), isNotNull);
+    expect(historicalAvailabilityNote(DateTime(2026, 12, 19), 1), isNull);
+    expect(historicalAvailabilityNote(DateTime(2026, 12, 1), 0), isNull);
+  });
   for (final width in [390.0, 1440.0]) {
     testWidgets('analytics fits $width and displays an ordered funnel', (tester) async {
       tester.view.physicalSize = Size(width, 1000); tester.view.devicePixelRatio = 1;

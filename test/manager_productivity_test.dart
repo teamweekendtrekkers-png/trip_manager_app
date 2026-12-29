@@ -37,6 +37,10 @@ void main() {
       first.stageRecommended(['b', 'a'], HomepageConfig.initial());
       await first.flushDraft();
       first.dispose();
+      await DraftStore.close();
+      await Hive.close();
+      Hive.init(directory.path);
+      await DraftStore.init();
       final restored = open();
       await restored.loadTrips();
       expect(restored.recommendedDraft, ['b', 'a']);
