@@ -1275,6 +1275,13 @@ class _HomepageSettingsScreenState extends State<HomepageSettingsScreen>
                             setState(() => _draft!['storyHighlights'] = value),
                       ),
                     if (_group == 'Festival campaign') ...[
+                      TripBannerPicker(
+                        trips: _trips,
+                        onLoad: (value) => setState(() {
+                          _draft!['festival'] = value;
+                          _sectionsRevision++;
+                        }),
+                      ),
                       if ((_draft!['festival'] as Map)['id'] !=
                           VarkalaCampaignPreset.campaign['id'])
                         VarkalaCampaignPreset(

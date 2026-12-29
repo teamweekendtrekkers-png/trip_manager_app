@@ -5,6 +5,22 @@ import 'package:trip_manager_app/models/homepage_config.dart';
 import 'package:trip_manager_app/widgets/festival_campaign_editor.dart';
 
 void main() {
+  test('automatic banner skips sold out dates and stays off', () {
+    final trip = <String, dynamic>{
+      'id': 'coast',
+      'title': 'Coast',
+      'image': 'images/coast.jpg',
+      'departureTime': '20:00',
+      'availableDates': ['Jan 1-3, 2027', 'Jan 8-10, 2027'],
+      'soldOutDepartures': ['2027-01-01/2027-01-03'],
+    };
+    final draft = tripBanner(trip, DateTime.utc(2026, 12, 20))!;
+    expect(draft['enabled'], false);
+    expect(draft['countdownAt'], '2027-01-08T14:30:00.000Z');
+    final data = HomepageConfig.initial().toJson()..['festival'] = draft;
+    expect(HomepageConfig.parse(jsonEncode(data)).toJson()['festival'], draft);
+    expect(tripBanner(trip, DateTime.utc(2027, 1, 9)), isNull);
+  });
   test(
     'preview follows trip renames while custom festival headlines stay intact',
     () {

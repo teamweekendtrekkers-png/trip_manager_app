@@ -1,4 +1,110 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../services/trip_date_utils.dart';
+
+bool automaticBanner(Map value) =>
+    value['id'].toString().startsWith('auto-trip-');
+
+Map<String, dynamic>? tripBanner(Map<String, dynamic> trip, DateTime instant) {
+  final id = trip['id']?.toString() ?? '';
+  final photo = trip['image']?.toString() ?? '';
+  final name = (trip['title'] ?? trip['name'] ?? '').toString().trim();
+  if (!RegExp(r'^[a-zA-Z0-9_-]{1,70}$').hasMatch(id) ||
+      name.isEmpty ||
+      !RegExp(r'^images/[a-zA-Z0-9_./-]+$').hasMatch(photo) ||
+      photo.contains('..'))
+    return null;
+  final now = instant.toUtc();
+  final counts = trip['seatCounts'];
+  try {
+    final seats = counts is String && counts.isNotEmpty
+        ? jsonDecode(counts)
+        : counts;
+    for (final range in TripDateUtils.getUpcomingDateRanges(
+      trip,
+      referenceDate: now,
+    )) {
+      if (seats is Map && seats[range.key] == 0) continue;
+      final departure = TripDateUtils.bookingCutoff(
+        range,
+        trip,
+      ).subtract(const Duration(days: 1));
+      if (!departure.isAfter(now)) continue;
+      return {
+        ...VarkalaCampaignPreset.campaign,
+        'id': 'auto-trip-$id',
+        'title': '',
+        'festival': range.originalLabel,
+        'image': photo,
+        'imageAlt': name,
+        'description': (trip['location'] ?? '').toString(),
+        'offer': '',
+        'buttonUrl': 'trips/$id/',
+        'countdownLabel': 'Departure in',
+        'countdownAt': departure.toIso8601String(),
+        'startsAt': now.toIso8601String(),
+        'endsAt': now.add(const Duration(days: 365)).toIso8601String(),
+      };
+    }
+  } on FormatException {
+    return null;
+  }
+  return null;
+}
+
+class TripBannerPicker extends StatelessWidget {
+  const TripBannerPicker({
+    super.key,
+    required this.trips,
+    required this.onLoad,
+  });
+  final List<Map<String, dynamic>> trips;
+  final ValueChanged<Map<String, dynamic>> onLoad;
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    icon: const Icon(Icons.travel_explore),
+    label: const Text('Choose trip for banner'),
+    onPressed: () async {
+      final now = DateTime.now();
+      final selected = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (dialog) => SimpleDialog(
+          title: const Text('Choose a trip'),
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Selecting a trip replaces the banner draft and switches it off. The website follows the next available departure for one year unless you change the end date.',
+              ),
+            ),
+            for (final trip in trips)
+              Builder(
+                builder: (_) {
+                  final draft = tripBanner(trip, now);
+                  return ListTile(
+                    title: Text(
+                      (trip['title'] ?? trip['name'] ?? trip['id']).toString(),
+                    ),
+                    subtitle: Text(
+                      draft?['festival'] ??
+                          'Needs an active trip, cover and available departure',
+                    ),
+                    enabled: draft != null,
+                    onTap: () => Navigator.pop(dialog, draft),
+                  );
+                },
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (context.mounted && selected != null) onLoad(selected);
+    },
+  );
+}
 
 /// Match the website's linked-trip headline, including previously shared slugs.
 String festivalHeadline(Map campaign, List<Map<String, dynamic>> trips) {
@@ -151,60 +257,75 @@ class FestivalCampaignEditor extends StatelessWidget {
         value: value['enabled'] == true,
         onChanged: (v) => put('enabled', v),
       ),
-      field('id', 'Campaign ID (change for a new festival)'),
-      field('festival', 'Festival name'),
-      if (value['id'] == VarkalaCampaignPreset.campaign['id'])
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(festivalHeadline(value, trips)),
-          subtitle: const Text(
-            'The banner uses the linked trip name. Publish trip edits to update it automatically.',
-          ),
-        )
-      else ...[
-        field('title', 'Headline'),
-        const Text('Leave blank to use the name from a direct trip link.'),
-      ],
-      field('description', 'Message', lines: 3),
-      field('offer', 'Approved offer / benefit and conditions', lines: 2),
-      OutlinedButton.icon(
-        onPressed: () async {
-          final photo = await choosePhoto();
-          if (photo != null) put('image', photo);
-        },
-        icon: const Icon(Icons.photo_library_outlined),
-        label: const Text('Choose existing library picture'),
-      ),
-      Text('Picture: ${value['image']}'),
-      field('imageAlt', 'Picture description for screen readers'),
-      OutlinedButton.icon(
-        onPressed: () async {
-          final photo = await choosePhoto();
-          if (photo != null) put('mobileImage', photo);
-        },
-        icon: const Icon(Icons.smartphone),
-        label: const Text('Choose mobile crop from library'),
-      ),
-      Text('Mobile picture: ' + (value['mobileImage'] as String? ?? '')),
-      for (final entry in {
-        'imagePosition': 'Desktop photo focus',
-        'mobileImagePosition': 'Mobile photo focus',
-      }.entries)
-        DropdownButtonFormField<String>(
-          isExpanded: true,
-          initialValue: value[entry.key] as String? ?? 'center',
-          decoration: InputDecoration(labelText: entry.value),
-          items: const [
-            DropdownMenuItem(value: 'top', child: Text('Top')),
-            DropdownMenuItem(value: 'center', child: Text('Centre')),
-            DropdownMenuItem(value: 'bottom', child: Text('Bottom')),
-          ],
-          onChanged: (v) {
-            if (v != null) put(entry.key, v);
-          },
+      if (automaticBanner(value)) ...[
+        Text(
+          festivalHeadline(value, trips),
+          style: Theme.of(context).textTheme.titleMedium,
         ),
-      field('priceLabel', 'Approved price label (optional)'),
-      field('conditions', 'Offer conditions', lines: 2),
+        Text('Next departure · ${value["festival"]} · ${value["image"]}'),
+        const Text(
+          'The website updates the name, cover, date and countdown automatically. It hides the banner when no departures are available.',
+        ),
+        TextButton(
+          onPressed: () => put('id', 'manual-trip'),
+          child: const Text('Switch to manual banner'),
+        ),
+      ] else ...[
+        field('id', 'Campaign ID (change for a new festival)'),
+        field('festival', 'Festival name'),
+        if (value['id'] == VarkalaCampaignPreset.campaign['id'])
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(festivalHeadline(value, trips)),
+            subtitle: const Text(
+              'The banner uses the linked trip name. Publish trip edits to update it automatically.',
+            ),
+          )
+        else ...[
+          field('title', 'Headline'),
+          const Text('Leave blank to use the name from a direct trip link.'),
+        ],
+        field('description', 'Message', lines: 3),
+        field('offer', 'Approved offer / benefit and conditions', lines: 2),
+        OutlinedButton.icon(
+          onPressed: () async {
+            final photo = await choosePhoto();
+            if (photo != null) put('image', photo);
+          },
+          icon: const Icon(Icons.photo_library_outlined),
+          label: const Text('Choose existing library picture'),
+        ),
+        Text('Picture: ${value['image']}'),
+        field('imageAlt', 'Picture description for screen readers'),
+        OutlinedButton.icon(
+          onPressed: () async {
+            final photo = await choosePhoto();
+            if (photo != null) put('mobileImage', photo);
+          },
+          icon: const Icon(Icons.smartphone),
+          label: const Text('Choose mobile crop from library'),
+        ),
+        Text('Mobile picture: ' + (value['mobileImage'] as String? ?? '')),
+        for (final entry in {
+          'imagePosition': 'Desktop photo focus',
+          'mobileImagePosition': 'Mobile photo focus',
+        }.entries)
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: value[entry.key] as String? ?? 'center',
+            decoration: InputDecoration(labelText: entry.value),
+            items: const [
+              DropdownMenuItem(value: 'top', child: Text('Top')),
+              DropdownMenuItem(value: 'center', child: Text('Centre')),
+              DropdownMenuItem(value: 'bottom', child: Text('Bottom')),
+            ],
+            onChanged: (v) {
+              if (v != null) put(entry.key, v);
+            },
+          ),
+        field('priceLabel', 'Approved price label (optional)'),
+        field('conditions', 'Offer conditions', lines: 2),
+      ],
       DropdownButtonFormField<String>(
         isExpanded: true,
         initialValue: value['frequency'] as String? ?? 'session',
@@ -230,7 +351,8 @@ class FestivalCampaignEditor extends StatelessWidget {
         onChanged: (v) => put('showCountdown', v),
       ),
       field('countdownLabel', 'Countdown label'),
-      field('countdownAt', 'Countdown target (ISO date with timezone)'),
+      if (!automaticBanner(value))
+        field('countdownAt', 'Countdown target (ISO date with timezone)'),
       DropdownButtonFormField<String>(
         isExpanded: true,
         initialValue: value['animation'] as String? ?? 'none',
@@ -255,7 +377,8 @@ class FestivalCampaignEditor extends StatelessWidget {
         },
       ),
       field('buttonLabel', 'Button label'),
-      field('buttonUrl', 'Trip link (trips/…/ or trips.html?…)'),
+      if (!automaticBanner(value))
+        field('buttonUrl', 'Trip link (trips/…/ or trips.html?…)'),
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: TextFormField(

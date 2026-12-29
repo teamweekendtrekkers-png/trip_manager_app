@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.119.0+141': [
+    'Choose a trip in Festival campaign to follow its published name, photo and next available departure automatically.',
+  ],
   '1.118.0+140': [
     'The Varkala banner follows the linked trip name. Other banners can use a blank headline to do the same.',
   ],
