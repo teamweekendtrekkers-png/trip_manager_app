@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.120.0+142': [
+    'Schedule a trip banner to start when the current campaign ends.',
+  ],
   '1.119.0+141': [
     'Choose a trip in Festival campaign to follow its published name, photo and next available departure automatically.',
   ],

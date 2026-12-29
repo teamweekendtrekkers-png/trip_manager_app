@@ -181,6 +181,11 @@ class HomepageConfig {
     final data = fill(
       {
         ...defaults,
+        if (decoded['festival'] is Map && (decoded['festival'] as Map).containsKey('nextBanner'))
+          'festival': <String,dynamic>{
+            ...(defaults['festival'] as Map),
+            'nextBanner': defaults['festival'],
+          },
         if(decoded.containsKey('homeLayout')) 'homeLayout':'classic',
         if(decoded.containsKey('explorer')) 'explorer':explorerDefaults(),
         if (decoded.containsKey('tripPageLayout')) 'tripPageLayout': 'classic',
@@ -204,6 +209,17 @@ class HomepageConfig {
       'homepage',
     );
     final festival = data['festival'] as Map;
+    if(festival.containsKey('nextBanner')){
+      final next=festival['nextBanner'] as Map;
+      final end=DateTime.tryParse(festival['endsAt'].toString());
+      final until=DateTime.tryParse(next['endsAt'].toString());
+      if(end==null || until==null || !until.isAfter(end) ||
+          !next['id'].toString().startsWith('auto-trip-')){
+        throw const FormatException('Choose a trip departing after the current banner ends.');
+      }
+      next['startsAt']=festival['endsAt'];
+      HomepageConfig.parse(jsonEncode({'version':1,'festival':next}));
+    }
     for (final key in ['enabled', 'showCountdown']) {
       if (festival[key] is! bool)
         throw FormatException('Festival $key must be on or off.');

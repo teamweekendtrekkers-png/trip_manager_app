@@ -5,6 +5,17 @@ import 'package:trip_manager_app/models/homepage_config.dart';
 import 'package:trip_manager_app/widgets/festival_campaign_editor.dart';
 
 void main() {
+  test('next campaign starts at campaign end without replacing it', () {
+    final data = HomepageConfig.initial().toJson();
+    final current = data['festival'] as Map;
+    current['nextBanner'] = {
+      ...VarkalaCampaignPreset.campaign,
+      'id': 'auto-trip-coast',
+    };
+    final saved = HomepageConfig.parse(jsonEncode(data)).toJson()['festival'];
+    expect(saved['id'], current['id']);
+    expect(saved['nextBanner']['startsAt'], current['endsAt']);
+  });
   test('automatic banner skips sold out dates and stays off', () {
     final trip = <String, dynamic>{
       'id': 'coast',

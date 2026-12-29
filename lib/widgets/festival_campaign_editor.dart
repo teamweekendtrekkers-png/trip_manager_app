@@ -55,32 +55,39 @@ Map<String, dynamic>? tripBanner(Map<String, dynamic> trip, DateTime instant) {
 class TripBannerPicker extends StatelessWidget {
   const TripBannerPicker({
     super.key,
+    this.after,
     required this.trips,
     required this.onLoad,
   });
+  final DateTime? after;
   final List<Map<String, dynamic>> trips;
   final ValueChanged<Map<String, dynamic>> onLoad;
   @override
   Widget build(BuildContext context) => OutlinedButton.icon(
     icon: const Icon(Icons.travel_explore),
-    label: const Text('Choose trip for banner'),
+    label: Text(
+      after == null ? 'Choose trip for banner' : 'Schedule next banner',
+    ),
     onPressed: () async {
       final now = DateTime.now();
+      final reference = after != null && after!.isAfter(now) ? after! : now;
       final selected = await showDialog<Map<String, dynamic>>(
         context: context,
         builder: (dialog) => SimpleDialog(
           title: const Text('Choose a trip'),
           children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
+            Padding(
+              padding: const EdgeInsets.all(16),
               child: Text(
-                'Selecting a trip replaces the banner draft and switches it off. The website follows the next available departure for one year unless you change the end date.',
+                after != null
+                    ? 'Keep the current banner. The selected trip will appear after it ends and stop at departure. Review and publish to confirm.'
+                    : 'Selecting a trip replaces the banner draft and switches it off. The website follows the next available departure for one year unless you change the end date.',
               ),
             ),
             for (final trip in trips)
               Builder(
                 builder: (_) {
-                  final draft = tripBanner(trip, now);
+                  final draft = tripBanner(trip, reference);
                   return ListTile(
                     title: Text(
                       (trip['title'] ?? trip['name'] ?? trip['id']).toString(),
@@ -101,7 +108,14 @@ class TripBannerPicker extends StatelessWidget {
           ],
         ),
       );
-      if (context.mounted && selected != null) onLoad(selected);
+      if (context.mounted && selected != null) {
+        if (after != null) {
+          selected['enabled'] = true;
+          selected['startsAt'] = after!.toUtc().toIso8601String();
+          selected['endsAt'] = selected['countdownAt'];
+        }
+        onLoad(selected);
+      }
     },
   );
 }
@@ -345,6 +359,27 @@ class FestivalCampaignEditor extends StatelessWidget {
         'Show from (ISO date with timezone, e.g. 2026-12-24T09:00:00+05:30)',
       ),
       field('endsAt', 'Hide after (ISO date with timezone)'),
+      if (DateTime.tryParse(value['endsAt'].toString())
+          case final DateTime end) ...[
+        Text(
+          'Next banner starts at ${end.toUtc().add(const Duration(minutes: 330)).toString().substring(0, 16)} IST. Keep the pop-up enabled.',
+        ),
+        if (value['nextBanner'] case final Map next)
+          ListTile(
+            title: Text(festivalHeadline(next, trips)),
+            subtitle: Text('Scheduled until departure · ${next["festival"]}'),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Remove scheduled banner',
+              onPressed: () => onChanged({...value}..remove('nextBanner')),
+            ),
+          ),
+        TripBannerPicker(
+          trips: trips,
+          after: end,
+          onLoad: (next) => put('nextBanner', next),
+        ),
+      ],
       SwitchListTile(
         title: const Text('Show countdown'),
         value: value['showCountdown'] == true,
