@@ -78,6 +78,9 @@ class HomepageSectionsEditor extends StatelessWidget {
                         return;
                       }
                       state.didChange(value);
+                      // Programmatic edits bypass TextFormField.onChanged.
+                      values[field] = value;
+                      onChanged();
                     } catch (_) {
                       if (inner.mounted) messenger.showSnackBar(const SnackBar(content: Text('Try copying or pasting manually.')));
                     }
