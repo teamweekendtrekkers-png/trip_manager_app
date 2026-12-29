@@ -6,6 +6,46 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../services/booking_review_service.dart';
 
+Excel buildJourneyWorkbook(
+  String range,
+  String trip,
+  String device,
+  Map<String, List<Map>> groups,
+) {
+  final book = Excel.createExcel();
+  book.rename(book.getDefaultSheet()!, 'Summary');
+  book['Summary'].appendRow([
+    TextCellValue(range),
+    TextCellValue(trip),
+    TextCellValue(
+      device.isEmpty ? 'All devices' : 'Journey device only · $device',
+    ),
+    TextCellValue(
+      'Bookings include all devices. Verified INR is booking value.',
+    ),
+  ]);
+  for (final entry in groups.entries) {
+    if (entry.value.isEmpty) continue;
+    final keys = {for (final row in entry.value) ...row.keys};
+    final sheet = book[entry.key];
+    sheet.appendRow(keys.map((k) => TextCellValue(k.toString())).toList());
+    for (final r in entry.value) {
+      sheet.appendRow(
+        keys.map((k) {
+          final v = r[k];
+          if (v == null) return null;
+          return v is int
+              ? IntCellValue(v)
+              : v is double
+              ? DoubleCellValue(v)
+              : TextCellValue(v.toString());
+        }).toList(),
+      );
+    }
+  }
+  return book;
+}
+
 List<Map> compareTripActivity(List<Map> traffic, List<Map> values) {
   final views = {for (final r in traffic) r['label']: r};
   final bookings = {for (final r in values) r['label']: r};
@@ -74,36 +114,12 @@ class _BusinessReportState extends State<BusinessReport> {
 
   Future<void> export(Map<String, List<Map>> groups) async {
     try {
-      final book = Excel.createExcel();
-      book.rename(book.getDefaultSheet()!, 'Summary');
-      book['Summary'].appendRow([
-        TextCellValue(range),
-        TextCellValue(widget.tripLabel?.call(widget.trip) ?? widget.trip),
-        TextCellValue(widget.device),
-        TextCellValue(
-          'Bookings include all devices. Verified INR is booking value.',
-        ),
-      ]);
-      for (final entry in groups.entries) {
-        final sheet = book[entry.key];
-        sheet.appendRow(
-          entry.value.first.keys
-              .map((k) => TextCellValue(k.toString()))
-              .toList(),
-        );
-        for (final r in entry.value) {
-          sheet.appendRow(
-            entry.value.first.keys.map((k) {
-              final v = r[k];
-              return v is int
-                  ? IntCellValue(v)
-                  : v is double
-                  ? DoubleCellValue(v)
-                  : TextCellValue(v.toString());
-            }).toList(),
-          );
-        }
-      }
+      final book = buildJourneyWorkbook(
+        range,
+        widget.tripLabel?.call(widget.trip) ?? widget.trip,
+        widget.device,
+        groups,
+      );
       final dir = Platform.isWindows
           ? await getDownloadsDirectory()
           : await getTemporaryDirectory();
@@ -179,7 +195,12 @@ class _BusinessReportState extends State<BusinessReport> {
           // Join by stable IDs first. Only change labels in the display/export copy.
           final label = widget.tripLabel;
           if (label != null) {
-            for (final key in ['Trip conversion', 'Trip value', 'Views vs bookings', 'Anonymous timelines']) {
+            for (final key in [
+              'Trip conversion',
+              'Trip value',
+              'Views vs bookings',
+              'Anonymous timelines',
+            ]) {
               final rows = groups[key];
               if (rows == null) continue;
               final field = key == 'Anonymous timelines' ? 'trip' : 'label';
