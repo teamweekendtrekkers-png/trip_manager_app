@@ -1,4 +1,5 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.125.0+147': ['Enter the amount received and preview the balance before emailing a booking confirmation.'],
   '1.124.0+146': [
     'Choose a booking confirmation photo from each trip gallery in Photos & video, or keep automatic selection.',
   ],

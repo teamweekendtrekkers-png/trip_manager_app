@@ -1,5 +1,16 @@
 import 'dart:convert';
 
+num? validReceipt(String input, num total) {
+  if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(input)) return null;
+  final amount = num.tryParse(input);
+  return amount != null && amount > 0 && amount <= total ? amount : null;
+}
+
+num? verifiedReceipt(Map booking) {
+  final amount = num.tryParse(booking['amount_paid'].toString());
+  return amount != null && amount > 0 ? amount : null;
+}
+
 enum BookingReviewFilter {
   all('All'), pending('Pending'), verified('Verified'),
   rejected('Rejected'), requests('Requests'),

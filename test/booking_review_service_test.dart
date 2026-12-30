@@ -103,6 +103,7 @@ void main() {
   });
   test('admin session sends a leased manual review and expires on access denial', () async {
     var deny = false;
+    var receiptChecked = false;
     final service = BookingReviewService(BookingConfig(), client: MockClient((request) async {
       if (request.url.path == '/auth/v1/token') return http.Response(jsonEncode({'access_token':'session','user':{'app_metadata':{'trip_manager_admin':true}}}), 200);
       expect(request.headers['Authorization'], 'Bearer session');
@@ -111,6 +112,12 @@ void main() {
       if (request.url.path.endsWith('twt_list_bookings')) {
         expect(body['p_search'], 'UPI123456'); expect(body['p_offset'], 50);
         return http.Response('[{"id":"demo","payment_reviewed_at":"2026-10-16T00:00:00Z"}]', 200);
+      }
+      if (request.url.path == '/rest/v1/rpc/twt_verify_receipt') {
+        expect(body['p_amount'], 2500);
+        expect(body['p_expected_at'], '2026-10-16T00:00:00Z');
+        receiptChecked = true;
+        return http.Response('{"saved":true}', 200);
       }
       expect(request.url.path, '/rest/v1/rpc/twt_confirm_review');
       expect(body['p_status'], 'verified');
@@ -121,6 +128,8 @@ void main() {
     await service.signIn('admin@example.com','password');
     final rows = await service.load(search: 'UPI123456', offset: 50);
     await service.review(rows.single,'verified','Credit checked');
+    await service.review(rows.single,'verified','Credit checked', received: 2500);
+    expect(receiptChecked, true);
     deny = true;
     await expectLater(service.load(), throwsStateError);
     expect(service.signedIn, false);

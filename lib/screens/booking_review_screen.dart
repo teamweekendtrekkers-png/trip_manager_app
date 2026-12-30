@@ -53,7 +53,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
   Widget _accountSummary(){
     final totals=<String,num>{};
     for(final b in visibleBookings){
-      final amount=_payment(b)?['amount'];
+      final amount=verifiedReceipt(b) ?? _payment(b)?['amount'];
       if(b['payment_review_status']=='verified'&&amount is num){
         totals[_account(b)]=(totals[_account(b)]??0)+amount;
       }
@@ -246,10 +246,17 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
 
   Map? _payment(Map booking) => bookingPaymentReport(booking);
   Future<void> _review(Map<String, dynamic> booking, String status) async {
-    final note = TextEditingController();
+    final verify = status == 'verified';
+    final total = num.tryParse(booking['total_amount'].toString()) ?? 0;
+    final reported = _payment(booking)?['amount'];
+    var input = (verifiedReceipt(booking) ?? reported ?? '').toString();
+    var note = '';
     final yes = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) {
+        final received = validReceipt(input, total);
+        return AlertDialog(
+        scrollable: true,
         title: Text(
           status == 'verified'
               ? 'Verify payment and confirm seats?'
@@ -262,10 +269,26 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
           children: [
             Text('${booking['booking_reference']} · ${booking['full_name']}'),
             Text(
-              status=='verified' ? 'Check the reported amount against your bank and confirm seat availability. This confirms the booking and queues an email with a calendar invite when enabled.' : 'This changes payment review only. It does not cancel an existing booking or recall an email.',
+              status=='verified' ? 'Check your bank and seat availability. Confirming queues an email with a calendar invite when enabled.' : 'This changes payment review only. It does not cancel an existing booking or recall an email.',
             ),
+            if (verify) ...[
+              Text('Trip total ₹$total · Reported ₹$reported'),
+              Text('Email: ${booking['email']}'),
+              const SizedBox(height: 12),
+              TextFormField(
+                initialValue: input,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (v) => refresh(() => input = v.trim()),
+                decoration: InputDecoration(
+                  labelText: 'Total received (₹)',
+                  errorText: received == null ? 'Enter ₹0.01 to ₹$total, up to two decimals' : null,
+                ),
+              ),
+              if (received != null)
+                Text(received == total ? 'Paid in full' : 'Balance due ₹${(total - received).toStringAsFixed(2)}'),
+            ],
             TextField(
-              controller: note,
+              onChanged: (v) => note = v,
               maxLength: 500,
               decoration: const InputDecoration(
                 labelText: 'Review note (optional)',
@@ -279,21 +302,20 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: verify && received == null ? null : () => Navigator.pop(ctx, true),
               child: Text(status=='verified'?'Verify & confirm':'Save review'),
           ),
         ],
-      ),
+      );
+      }),
     );
-    final text = note.text;
-    note.dispose();
     if (yes != true || !mounted) return;
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      await service.review(booking, status, text);
+      await service.review(booking, status, note, received: verify ? validReceipt(input,total) : null);
       if (mounted) await _load();
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
@@ -622,7 +644,9 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                               SelectableText(
                                 'Phone: ${booking['phone']}\nEmail: ${booking['email']}\nTravellers: ${booking['travellers']}\nTrip total: ₹${booking['total_amount']}',
                               ),
-                              if(folder=='active') MessageButton.booking(booking,report),
+                              if (booking['payment_review_status']=='verified' && report?['mode']!='manual' && verifiedReceipt(booking)!=null)
+                                Text('Received ₹${verifiedReceipt(booking)} · Balance ₹${((num.tryParse(booking['total_amount'].toString()) ?? 0) - verifiedReceipt(booking)!).toStringAsFixed(2)}'),
+                              if(folder=='active') MessageButton.booking(booking, verifiedReceipt(booking) == null ? report : {...?report, "amount": verifiedReceipt(booking)}),
                               if(folder=='active' && booking['payment_review_status']=='verified' && booking['id'] is String)
                                 ConfirmationEmail(service:service,id:booking['id'] as String),
                               if (report != null) ...[
@@ -658,7 +682,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                                 if(folder=='active' && report['mode']!='manual') Wrap(
                                   spacing: 8,
                                   children: [
-                                    FilledButton(
+                                    if (booking['payment_review_status'] != 'verified') FilledButton(
                                       onPressed: busy
                                           ? null
                                           : () => _review(booking, 'verified'),

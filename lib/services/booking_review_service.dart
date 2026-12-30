@@ -305,10 +305,18 @@ class BookingReviewService {
   Future<void> review(
     Map<String, dynamic> booking,
     String status,
-    String note,
-  ) async {
+    String note, {num? received}) async {
     if (!['verified', 'rejected', 'pending'].contains(status))
       throw ArgumentError('Invalid review status');
+    if (status == 'verified' && received != null) {
+      await _rpc('twt_verify_receipt', {
+        'p_id': booking['id'],
+        'p_amount': received,
+        'p_note': note.trim(),
+        'p_expected_at': booking['payment_reviewed_at'],
+      });
+      return;
+    }
     await _rpc(status=='verified'?'twt_confirm_review':'twt_review_booking', {
       'p_id': booking['id'],
       'p_status': status,
