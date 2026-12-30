@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.123.0+145': [
+    'Preview booking confirmations with calendar invitations, pause automatic emails and check sending status in Bookings.',
+  ],
   '1.122.0+144': [
     'Edit and share departure acknowledgements, track individual responses and export records from Pickup check-ins.',
   ],

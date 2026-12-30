@@ -112,7 +112,7 @@ void main() {
         expect(body['p_search'], 'UPI123456'); expect(body['p_offset'], 50);
         return http.Response('[{"id":"demo","payment_reviewed_at":"2026-10-16T00:00:00Z"}]', 200);
       }
-      expect(request.url.path, '/rest/v1/rpc/twt_review_booking');
+      expect(request.url.path, '/rest/v1/rpc/twt_confirm_review');
       expect(body['p_status'], 'verified');
       expect(body['p_expected_at'], '2026-10-16T00:00:00Z');
       expect(body['p_note'], 'Credit checked');

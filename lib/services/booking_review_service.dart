@@ -17,6 +17,8 @@ class JourneySessionStore {
 
 /// One owner for the rotating refresh token across booking admin screens.
 class BookingReviewService {
+  Future<Map<String,dynamic>> confirmationEmail(String action, String? id) async =>
+      Map<String,dynamic>.from(await _rpc('twt_confirmation_email', {'p_action':action,'p_id':id}) as Map);
   Future<bool> moveBooking(Map<String,dynamic> booking,String folder) async =>
       await _rpc('twt_move_booking', {
         'p_id':booking['id'], 'p_revision':booking['queue_revision'],
@@ -307,7 +309,7 @@ class BookingReviewService {
   ) async {
     if (!['verified', 'rejected', 'pending'].contains(status))
       throw ArgumentError('Invalid review status');
-    await _rpc('twt_review_booking', {
+    await _rpc(status=='verified'?'twt_confirm_review':'twt_review_booking', {
       'p_id': booking['id'],
       'p_status': status,
       'p_note': note.trim(),

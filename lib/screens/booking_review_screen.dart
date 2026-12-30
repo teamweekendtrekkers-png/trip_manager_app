@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../providers/settings_provider.dart';
 import '../services/github_service.dart';
 import '../services/booking_review_service.dart';
+import '../widgets/confirmation_email.dart';
 
 class BookingReviewScreen extends StatefulWidget {
   const BookingReviewScreen({
@@ -251,7 +252,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
       builder: (ctx) => AlertDialog(
         title: Text(
           status == 'verified'
-              ? 'Mark payment verified?'
+              ? 'Verify payment and confirm seats?'
               : status == 'rejected'
               ? 'Mark payment rejected?'
               : 'Return payment to pending?',
@@ -260,8 +261,8 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text('${booking['booking_reference']} · ${booking['full_name']}'),
-            const Text(
-              'Verify the actual credit in your bank or UPI account. This records payment review only; trip availability and booking confirmation stay separate.',
+            Text(
+              status=='verified' ? 'Check the reported amount against your bank and confirm seat availability. This confirms the booking and queues an email with a calendar invite when enabled.' : 'This changes payment review only. It does not cancel an existing booking or recall an email.',
             ),
             TextField(
               controller: note,
@@ -279,7 +280,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Save review'),
+              child: Text(status=='verified'?'Verify & confirm':'Save review'),
           ),
         ],
       ),
@@ -438,6 +439,8 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
             ),
             const SizedBox(height: 16),
           ],
+          if (service.signedIn && !widget.pickupManifest)
+            ConfirmationEmail(service:service),
           if (widget.departure.isNotEmpty)
             Text('Departure: ${widget.departure}'),
           if (busy) const LinearProgressIndicator(),
@@ -620,6 +623,8 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                                 'Phone: ${booking['phone']}\nEmail: ${booking['email']}\nTravellers: ${booking['travellers']}\nTrip total: ₹${booking['total_amount']}',
                               ),
                               if(folder=='active') MessageButton.booking(booking,report),
+                              if(folder=='active' && booking['payment_review_status']=='verified' && booking['id'] is String)
+                                ConfirmationEmail(service:service,id:booking['id'] as String),
                               if (report != null) ...[
                                 SelectableText(
                                   report['mode']=='manual'?'Manually confirmed · ${report['method']}\nReceived ₹${report['amount']} · Balance ₹${report['balance']}\nReference · ${report['transactionId']}':
