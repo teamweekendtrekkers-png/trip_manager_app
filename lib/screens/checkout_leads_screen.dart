@@ -367,7 +367,7 @@ class _Leads extends State<CheckoutLeadsScreen> {
                       ),
                     ),
                     const Text(
-                      'Creates a confirmed booking. No customer notification will be sent.',
+                      'Creates a confirmed booking and queues a confirmation email with a calendar invite when enabled.',
                     ),
                   ],
                 ),
