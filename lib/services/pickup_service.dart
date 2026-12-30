@@ -6,6 +6,25 @@ import 'package:http/http.dart' as http;
 typedef PickupDeparture = ({String slug, String title, String date, bool open});
 
 class PickupService {
+  Future<List<Map<String,dynamic>>> termsOptions() => _rows('pickup_departures', {
+    'select':'slug,title,departure_date,ack_enabled,ack_version,ack_points,open',
+    'order':'departure_date.desc,slug.asc',
+  }, private:true);
+
+  Future<void> saveTerms(String slug, bool enabled, List<String> points) =>
+    _writeCheckIn(slug,null,{'ack_enabled':enabled,'ack_points':points},departureEdit:true);
+
+  Future<List<Map<String,dynamic>>> receipts(String slug) async {
+    final result = <Map<String,dynamic>>[];
+    while (true) {
+      final page = await _rows('pickup_acknowledgements',{
+        'departure':'eq.$slug','select':'version,name,phone,points,accepted_at,id',
+        'order':'accepted_at,id','offset':result.length.toString(),'limit':'200',
+      },private:true);
+      result.addAll(page);
+      if(page.length<200) return result;
+    }
+  }
   PickupService({http.Client? client,this.store}) : _client = client ?? http.Client();
 
   static final organizer = PickupService(store: const JourneySessionStore('twt_pickup_organizer_refresh_v1'));

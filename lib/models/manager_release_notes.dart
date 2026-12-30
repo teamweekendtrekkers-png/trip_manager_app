@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.122.0+144': [
+    'Edit and share departure acknowledgements, track individual responses and export records from Pickup check-ins.',
+  ],
   '1.121.0+143': [
     'Choose automatic trip matching or paste a custom itinerary link for each departure in Pickup check-ins.',
   ],

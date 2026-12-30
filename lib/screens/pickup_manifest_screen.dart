@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../widgets/whatsapp_messages.dart';
 import 'captain_access_dialog.dart';
+import 'acknowledgements.dart';
 import 'dart:io';
 import '../widgets/departure_readiness.dart';
 
@@ -920,6 +921,17 @@ class _PickupManifestScreenState extends State<PickupManifestScreen> {
                             });
                             _run(_loadList);
                           },
+                  ),
+                if(selected!=null)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.fact_check_outlined),
+                    title: const Text('Acknowledgements'),
+                    subtitle: const Text('Edit disclaimer, share link and track responses'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
+                      builder: (_) => Acknowledgements(service, departures.firstWhere((d)=>d.slug==selected)),
+                    )),
                   ),
                 if(selected!=null)
                   ListTile(
