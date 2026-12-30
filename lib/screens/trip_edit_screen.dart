@@ -1967,6 +1967,27 @@ class _TripEditScreenState extends State<TripEditScreen>
                 'Drag the handle to change gallery and slideshow order. The trip-card cover is selected separately. Recommended originals: 4:3. Cards use a 16:9 crop; original images are retained.',
               ),
               const SizedBox(height: 8),
+              const Text('Booking email photo',style:TextStyle(fontWeight:FontWeight.bold)),
+              const Text('Automatic uses the first gallery photo, then the trip cover. Select a photo below to keep it even when you reorder. Publish to apply.'),
+              Wrap(spacing:8,children:[
+                ChoiceChip(label:const Text('Automatic'),selected:!galleryImages.contains(_tripData['emailPhoto']),
+                    onSelected:(_)=>setState(()=>_tripData.remove('emailPhoto'))),
+              ]),
+              if(galleryImages.isNotEmpty) SizedBox(height:96,child:ListView.separated(
+                 scrollDirection:Axis.horizontal,itemCount:galleryImages.length,
+                 separatorBuilder:(_,__)=>const SizedBox(width:8),
+                 itemBuilder:(context,index){
+                   final path=galleryImages[index];
+                   final selected=path==(_tripData['emailPhoto']??galleryImages.first);
+                   return Semantics(selected:selected,button:true,label:'Use gallery photo ${index+1} for booking emails',
+                     child:InkWell(onTap:()=>setState(()=>_tripData['emailPhoto']=path),
+                       child:Container(width:125,decoration:BoxDecoration(border:Border.all(width:3,color:selected?Theme.of(context).colorScheme.primary:Colors.transparent)),
+                       child:Stack(fit:StackFit.expand,children:[
+                         Image.network(_getImageUrl(path),fit:BoxFit.contain,cacheWidth:280,errorBuilder:(_,__,___)=>const Icon(Icons.broken_image)),
+                         if(selected)const Align(alignment:Alignment.topRight,child:CircleAvatar(radius:13,child:Icon(Icons.check,size:18))),
+                       ]))));
+                 })),
+              const Divider(),
               if (galleryImages.isEmpty)
                 Text(
                   'No gallery images yet. Tap icons to add photos.',
@@ -2205,6 +2226,7 @@ class _TripEditScreenState extends State<TripEditScreen>
     setState(() {
       final galleryImages = List<String>.from(_tripData['galleryImages'] ?? []);
       galleryImages.removeAt(index);
+      if (!galleryImages.contains(_tripData['emailPhoto'])) _tripData.remove('emailPhoto');
       _tripData['galleryImages'] = galleryImages;
     });
   }
@@ -3440,6 +3462,7 @@ class _TripEditScreenState extends State<TripEditScreen>
 
     // Ensure galleryImages and boardingLocations are preserved
     _tripData['galleryImages'] = _tripData['galleryImages'] ?? <String>[];
+    if (!(_tripData['galleryImages'] as List).contains(_tripData['emailPhoto'])) _tripData.remove('emailPhoto');
     _tripData['boardingLocations'] =
         _tripData['boardingLocations'] ?? <Map<String, dynamic>>[];
 

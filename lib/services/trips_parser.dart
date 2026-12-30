@@ -16,6 +16,7 @@ class TripsParser {
     'departurePricing',
     'publicSlug',
       'batchColor',
+      'emailPhoto',
     'previousSlugs',
     'departureTime',
     'videoUrl',
@@ -287,6 +288,7 @@ class TripsParser {
     const stringFields = {
       'publicSlug',
       'batchColor',
+      'emailPhoto',
       'departureTime',
       'videoUrl',
       'pageLayout', 'pageSections', 'galleryPlayback', 'moreVideos', 'videoPositions', 'videoPosters', 'seatCounts',
@@ -450,6 +452,7 @@ class TripsParser {
       'departurePricing',
       'publicSlug',
       'batchColor',
+      'emailPhoto',
       'previousSlugs',
       'departureTime',
       'videoUrl',
@@ -686,6 +689,7 @@ class TripsParser {
         buffer.writeln('        originalPrice: ${trip['originalPrice']},');
       writeStringField('image', const ['image']);
       if (trip.containsKey('batchColor')) writeStringField('batchColor', const ['batchColor']);
+      if (trip.containsKey('emailPhoto')) writeStringField('emailPhoto', const ['emailPhoto']);
       for (final field in TripCardSettings.optionalFields) {
         writeStringField(field, [field]);
       }
@@ -835,6 +839,7 @@ class TripsParser {
     const stringFields = {
       'publicSlug',
       'batchColor',
+      'emailPhoto',
       'departureTime',
       'videoUrl',
       'pageLayout', 'pageSections', 'galleryPlayback', 'moreVideos', 'videoPositions', 'videoPosters', 'seatCounts',

@@ -62,6 +62,15 @@ function getTripData(id) { return tripsData[id]; }
 ''';
 
 void main() {
+  test('booking photo survives gallery reordering and can return to automatic',(){
+    final trips=TripsParser.parseTripsData(_fixture);
+    trips.first['galleryImages']=['images/gallery/a.jpg','images/gallery/b.jpg'];
+    trips.first['emailPhoto']='images/gallery/b.jpg';
+    final saved=TripsParser.parseTripsData(TripsParser.generateTripsDataJs(trips));
+    expect(saved.first['emailPhoto'],'images/gallery/b.jpg');
+    saved.first.remove('emailPhoto');
+    expect(TripsParser.generateTripsDataJs(saved),isNot(contains('emailPhoto')));
+  });
   test('preserves a priced departure when reading and publishing', () {
     final trips = TripsParser.parseTripsData(_fixture);
     final pricing = {

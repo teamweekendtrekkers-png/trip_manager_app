@@ -1,4 +1,7 @@
 const managerReleaseNotes = <String, List<String>>{
+  '1.124.0+146': [
+    'Choose a booking confirmation photo from each trip gallery in Photos & video, or keep automatic selection.',
+  ],
   '1.123.0+145': [
     'Preview booking confirmations with calendar invitations, pause automatic emails and check sending status in Bookings.',
   ],
